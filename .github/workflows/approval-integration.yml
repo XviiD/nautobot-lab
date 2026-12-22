@@ -57,7 +57,6 @@ jobs:
       CI_DB_PORT: ${{ matrix.port }}
       CI_DB_USER: ${{ matrix.user }}
       CI_DB_PASSWORD: nautobot-ci-only
-      NAUTOBOT_ROOT: ${{ runner.temp }}/nautobot-ci
       NAUTOBOT_REDIS_HOST: 127.0.0.1
     steps:
       - uses: actions/checkout@v4
@@ -73,5 +72,6 @@ jobs:
           python -m pip check
       - name: Run unit tests and real database/API integration tests
         run: |
+          export NAUTOBOT_ROOT="$RUNNER_TEMP/nautobot-ci"
           mkdir -p "$NAUTOBOT_ROOT"
           nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests --noinput --verbosity=2
