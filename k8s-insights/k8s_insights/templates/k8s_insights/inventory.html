@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'k8s_insights/insights.css' %}">{% endblock %}
+{% block content %}
+<div class="k8i"><header class="k8i-hero"><div><div class="k8i-eyebrow">Kubernetes / Inventory</div><h1>Kubernetes Inventory</h1><p>Permission-scoped Kubernetes database objects.</p></div><a class="btn btn-light" href="{% url 'plugins:k8s_insights:dashboard' %}">Dashboard ↗</a></header>
+<div class="k8i-inventory-tabs">{% for item in tabs %}<a class="btn btn-sm {% if kind == item.kind %}btn-primary{% else %}btn-secondary{% endif %}" href="?kind={{ item.kind }}">{{ item.name }}</a>{% endfor %}</div>
+<section class="k8i-panel"><form class="k8i-filters" method="get"><input type="hidden" name="kind" value="{{ kind }}"><label class="k8i-search"><span>Search name</span><input name="q" value="{{ q }}"></label><button class="btn btn-primary btn-sm">Apply</button></form>
+<div class="k8i-object-list">{% for obj in rows %}<a href="{{ obj.url }}">{{ obj.name }} ↗<div class="k8i-subtle">{{ obj.context }}</div></a>{% empty %}<p>No visible records.</p>{% endfor %}</div>
+<footer class="k8i-panel-foot"><span>{{ page.paginator.count }} records · Page {{ page.number }} of {{ page.paginator.num_pages }}</span><div class="k8i-chips">{% if prev_url %}<a class="btn btn-secondary btn-sm" href="{{ prev_url }}">← Previous</a>{% endif %}{% if next_url %}<a class="btn btn-secondary btn-sm" href="{{ next_url }}">Next →</a>{% endif %}</div></footer></section></div>
+{% endblock %}

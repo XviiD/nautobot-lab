@@ -30,7 +30,7 @@ class GitJobLoadingTests(SimpleTestCase):
                 import_modules_privately(temp_dir, module_path=[slug, "jobs"], ignore_import_errors=False)
                 registered = {path: cls for path, cls in registry["jobs"].items() if path.startswith(f"{slug}.")}
                 self.assertEqual({cls.__name__ for cls in registered.values()}, {
-                    "ImportFirewallObjects", "ReadSparkFirmware", "SparkFirmwareHook", "ImportLoadBalancerLab", "ImportVPNLab",
+                    "ImportFirewallObjects", "ReadSparkFirmware", "SparkFirmwareHook", "ImportLoadBalancerLab", "ImportVPNLab", "ImportKubernetesLab",
                 })
                 self.assertTrue(all(issubclass(cls, Job) for cls in registered.values()))
                 for cls in registered.values():
@@ -83,6 +83,12 @@ class GitJobRegistrationTests(TestCase):
                 self.assertTrue(created)
                 self.assertTrue(vpn_record.installed)
                 self.assertTrue(vpn_record.name.startswith("Import VPN lab from Git"))
+                k8s_job = registry["jobs"][f"{slug}.jobs.kubernetes_lab.ImportKubernetesLab"]
+                self.assertEqual(k8s_job.grouping, "Kubernetes Lab")
+                k8s_record, created = refresh_job_model_from_job_class(JobModel, k8s_job, JobQueue)
+                self.assertTrue(created)
+                self.assertTrue(k8s_record.installed)
+                self.assertTrue(k8s_record.name.startswith("Import Kubernetes lab from Git"))
             finally:
                 for path in list(registry["jobs"]):
                     if path.startswith(f"{slug}."):

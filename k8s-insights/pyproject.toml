@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nautobot-k8s-insights"
+version = "0.1.0"
+description = "Read-only visual Kubernetes inventory for Nautobot 3.1"
+requires-python = ">=3.10"
+dependencies = ["nautobot>=3.1,<4"]
+
+[tool.setuptools.package-data]
+k8s_insights = ["templates/k8s_insights/*.html", "static/k8s_insights/*.css", "static/k8s_insights/*.js"]
+
+[tool.setuptools.packages.find]
+include = ["k8s_insights", "k8s_insights.*"]
+namespaces = false
