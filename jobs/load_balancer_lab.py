@@ -12,10 +12,13 @@ from nautobot.apps.jobs import BooleanVar, Job
 
 SOURCE = Path(__file__).resolve().parents[1] / "data" / "load-balancer-lab.yaml"
 MARKER = "Fictitious LB-LAB inventory (load-balancer-lab.yaml)"
+# Nautobot uses a module-level name as the Job grouping label. This must
+# be a string, never a helper function.
+name = "Load Balancer Lab"
 TEST_NETWORKS = tuple(ip_network(value) for value in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"))
 
 
-def name(key):
+def lab_name(key):
     if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9-]+", key):
         raise ValueError(f"Invalid LB-LAB identifier: {key!r}")
     return f"LB-LAB-{key}"
@@ -34,7 +37,7 @@ def load_inventory(path=SOURCE):
             raise ValueError(f"Overlapping lab prefixes: {prefix}")
     seen_hosts = set()
     for key, row in data["addresses"].items():
-        name(key)
+        lab_name(key)
         address = ip_interface(row["ip"])
         if (address.version != 4 or address.network.prefixlen != 32
                 or sum(address.ip in prefix for prefix in prefixes) != 1
@@ -96,19 +99,19 @@ def sync_inventory(data):
 
     # Dedicated simulated DCIM appliance HA pair, not real device records.
     device_ct = ContentType.objects.get_for_model(Device)
-    location_type = ensure_scope(LocationType, name("datacenter-type"), device_ct, counts)
-    role = ensure_scope(Role, name("load-balancer-role"), device_ct, counts)
+    location_type = ensure_scope(LocationType, lab_name("datacenter-type"), device_ct, counts)
+    role = ensure_scope(Role, lab_name("load-balancer-role"), device_ct, counts)
     appliances = data["appliances"]
-    location = ensure(Location, {"name": name(appliances["location"]), "parent": None},
+    location = ensure(Location, {"name": lab_name(appliances["location"]), "parent": None},
                       {"location_type": location_type, "status": active, "tenant": tenant, "description": MARKER},
                       counts)
-    manufacturer = ensure(Manufacturer, {"name": name("f5")}, {"description": MARKER}, counts)
+    manufacturer = ensure(Manufacturer, {"name": lab_name("f5")}, {"description": MARKER}, counts)
     device_type = ensure(DeviceType, {"manufacturer": manufacturer, "model": "LB-LAB BIG-IP VE"},
                          {"comments": MARKER}, counts)
-    ha = ensure(DeviceRedundancyGroup, {"name": name(appliances["redundancy_group"])},
+    ha = ensure(DeviceRedundancyGroup, {"name": lab_name(appliances["redundancy_group"])},
                 {"status": active, "description": MARKER, "failover_strategy": "active-passive"}, counts)
     for row in appliances["devices"]:
-        ensure(Device, {"name": name(row["name"])},
+        ensure(Device, {"name": lab_name(row["name"])},
                {"device_type": device_type, "location": location, "role": role, "tenant": tenant,
                 "status": active, "device_redundancy_group": ha,
                 "device_redundancy_group_priority": row["priority"], "comments": MARKER}, counts)
@@ -132,20 +135,20 @@ def sync_inventory(data):
 
     monitors = {}
     for key, row in data["monitors"].items():
-        monitors[key] = ensure(HealthCheckMonitor, {"name": name(key)},
+        monitors[key] = ensure(HealthCheckMonitor, {"name": lab_name(key)},
             {"health_check_type": row["type"], "port": row["port"], "interval": row["interval"],
              "retry": row["retry"], "timeout": row["timeout"], "tenant": tenant}, counts)
 
     profiles = {}
     for key, row in data["certificate_profiles"].items():
-        profiles[key] = ensure(CertificateProfile, {"name": name(key)}, {
+        profiles[key] = ensure(CertificateProfile, {"name": lab_name(key)}, {
             "certificate_type": row["type"], "expiration_date": datetime.fromisoformat(row["expires"]),
             "tenant": tenant, "certificate_file_path": "", "key_file_path": "", "chain_file_path": "",
         }, counts)
 
     pools = {}
     for key, row in data["pools"].items():
-        pool = pools[key] = ensure(LoadBalancerPool, {"name": name(key)}, {
+        pool = pools[key] = ensure(LoadBalancerPool, {"name": lab_name(key)}, {
             "load_balancing_algorithm": row["algorithm"], "health_check_monitor": monitors[row["monitor"]],
             "tenant": tenant,
         }, counts)
@@ -153,7 +156,7 @@ def sync_inventory(data):
             obj = ensure(LoadBalancerPoolMember, {
                 "load_balancer_pool": pool, "ip_address": addresses[member["address"]], "port": member["port"],
             }, {
-                "label": name(member["address"]), "tenant": tenant,
+                "label": lab_name(member["address"]), "tenant": tenant,
                 "status": Status.objects.get(name=member["status"]),
                 "ssl_offload": False,
             }, counts)
@@ -162,7 +165,7 @@ def sync_inventory(data):
                        {"load_balancer_pool_member": obj, "certificate_profile": profiles[profile]}, {}, counts)
 
     for key, row in data["virtual_servers"].items():
-        vs = ensure(VirtualServer, {"name": name(key)}, {
+        vs = ensure(VirtualServer, {"name": lab_name(key)}, {
             "vip": addresses[row["vip"]], "port": row["port"], "protocol": row["protocol"],
             "load_balancer_type": row["type"], "load_balancer_pool": pools[row["pool"]],
             "device_redundancy_group": ha, "tenant": tenant,
