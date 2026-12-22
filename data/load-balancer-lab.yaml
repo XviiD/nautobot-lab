@@ -1,0 +1,100 @@
+# Fiktivt, isolerat inventory. TEST-NET-adresser och .example-domäner.
+schema_version: 1
+namespace: LB-LAB
+tenant: LB-LAB
+appliances:
+  location: lab-dc
+  redundancy_group: bigip-ha
+  devices:
+    - {name: bigip-01, priority: 1}
+    - {name: bigip-02, priority: 2}
+
+prefixes:
+  frontend: 192.0.2.0/24
+  backend: 198.51.100.0/24
+  snat: 203.0.113.0/28
+
+addresses:
+  shop-vip: {ip: 192.0.2.10/32, dns: shop.lb-lab.example}
+  api-vip: {ip: 192.0.2.20/32, dns: api.lb-lab.example}
+  dns-vip: {ip: 192.0.2.53/32, dns: dns.lb-lab.example}
+  shop-01: {ip: 198.51.100.11/32, dns: shop-01.lb-lab.example}
+  shop-02: {ip: 198.51.100.12/32, dns: shop-02.lb-lab.example}
+  api-01: {ip: 198.51.100.21/32, dns: api-01.lb-lab.example}
+  api-02: {ip: 198.51.100.22/32, dns: api-02.lb-lab.example}
+  api-03: {ip: 198.51.100.23/32, dns: api-03.lb-lab.example}
+  dns-01: {ip: 198.51.100.53/32, dns: dns-01.lb-lab.example}
+  dns-02: {ip: 198.51.100.54/32, dns: dns-02.lb-lab.example}
+
+monitors:
+  http-8080: {type: http, port: 8080, interval: 5, retry: 3, timeout: 16}
+  https-8443: {type: https, port: 8443, interval: 5, retry: 3, timeout: 16}
+  dns-53: {type: dns, port: 53, interval: 10, retry: 2, timeout: 21}
+
+# Metadata, inga certifikat, hemligheter eller privata nycklar importeras.
+certificate_profiles:
+  shop-clienttls: {type: client, expires: "2027-12-31T23:59:59+00:00"}
+  api-clienttls: {type: client, expires: "2027-06-30T23:59:59+00:00"}
+  api-servertls: {type: server, expires: "2028-01-31T23:59:59+00:00"}
+
+pools:
+  shop-http:
+    algorithm: round_robin
+    monitor: http-8080
+    members:
+      - {address: shop-01, port: 8080, status: Active}
+      - {address: shop-02, port: 8080, status: Maintenance}
+  api-https:
+    algorithm: least_connections
+    monitor: https-8443
+    members:
+      - {address: api-01, port: 8443, status: Active, certificate_profiles: [api-servertls]}
+      - {address: api-02, port: 8443, status: Active, certificate_profiles: [api-servertls]}
+      - {address: api-03, port: 8443, status: Failed, certificate_profiles: [api-servertls]}
+  dns:
+    algorithm: round_robin
+    monitor: dns-53
+    members:
+      - {address: dns-01, port: 53, status: Active}
+      - {address: dns-02, port: 53, status: Active}
+
+virtual_servers:
+  shop-https:
+    vip: shop-vip
+    port: 443
+    protocol: https
+    type: layer7
+    pool: shop-http
+    source_nat_type: auto
+    ssl_offload: true
+    enabled: true
+    certificate_profiles: [shop-clienttls]
+  api-https:
+    vip: api-vip
+    port: 443
+    protocol: https
+    type: layer7
+    pool: api-https
+    source_nat_type: pool
+    source_nat_pool: snat
+    ssl_offload: true
+    enabled: true
+    certificate_profiles: [api-clienttls, api-servertls]
+  dns-udp:
+    vip: dns-vip
+    port: 53
+    protocol: udp
+    type: layer4
+    pool: dns
+    source_nat_type: auto
+    ssl_offload: false
+    enabled: true
+  api-legacy-tcp:
+    vip: api-vip
+    port: 10443
+    protocol: tcp
+    type: layer4
+    pool: api-https
+    source_nat_type: auto
+    ssl_offload: false
+    enabled: false

@@ -13,6 +13,7 @@ from nautobot_firewall_models.models import AddressObject, AddressObjectGroup, P
 
 
 from .spark_firmware import ReadSparkFirmware, SparkFirmwareHook
+from .load_balancer_lab import ImportLoadBalancerLab
 
 SOURCE = Path(__file__).resolve().parents[1] / "data" / "firewall-objects.yaml"
 
@@ -202,4 +203,4 @@ class ImportFirewallObjects(Job):
                          dict(counts) or "Inga objektändringar")
 
 
-register_jobs(ImportFirewallObjects, ReadSparkFirmware, SparkFirmwareHook)
+register_jobs(ImportFirewallObjects, ReadSparkFirmware, SparkFirmwareHook, ImportLoadBalancerLab)
