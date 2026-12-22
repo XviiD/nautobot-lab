@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'approvals/**'
+      - 'jobs/**'
+      - 'lab_tests/**'
+      - 'data/load-balancer-lab.yaml'
       - '.github/workflows/approval-integration.yml'
   workflow_dispatch:
 permissions:
@@ -73,5 +76,6 @@ jobs:
       - name: Run unit tests and real database/API integration tests
         run: |
           export NAUTOBOT_ROOT="$RUNNER_TEMP/nautobot-ci"
+          export PYTHONPATH="$GITHUB_WORKSPACE"
           mkdir -p "$NAUTOBOT_ROOT"
-          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests --noinput --verbosity=2
+          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading --noinput --verbosity=2

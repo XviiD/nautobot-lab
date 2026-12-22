@@ -54,10 +54,12 @@ Se [Nautobots modellbeskrivning](https://docs.nautobot.com/projects/core/en/stab
 
 ## Testning
 
-Integrationstester finns i `jobs/tests/test_load_balancer_lab.py`: provläge,
+Nautobot laddar Python-filer under jobs/ rekursivt vid Git-synk.
+Tester ligger därför i lab_tests/ utanför jobbpaketet.
+Integrationstester finns i `lab_tests/test_load_balancer_lab.py`: provläge,
 objektrelationer, oförändrad omkörning, nativen i GUI/API och kollisionsskydd.
 Kör dem endast i en isolerad Nautobot-testmiljö med repot på Python-sökvägen:
 
 ```bash
-PYTHONPATH="$PWD" nautobot-server test jobs.tests.test_load_balancer_lab --noinput
+PYTHONPATH="$PWD" nautobot-server test lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading --noinput
 ```
