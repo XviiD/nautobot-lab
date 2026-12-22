@@ -1,0 +1,10 @@
+{% extends "generic/object_retrieve.html" %}
+{% load static %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'lb_insights/insights.css' %}">{% endblock %}
+{% block content %}
+<div class="lbi">
+  <div class="lbi-notice"><strong>Inventory status only.</strong> Displayed status is recorded in Nautobot, not live BIG-IP health. Related objects and counts reflect your permissions.</div>
+  {% include "lb_insights/detail.html" %}
+  <a class="lbi-link" href="{% url 'plugins:lb_insights:dashboard' %}">← Load Balancer Insights dashboard</a>
+</div>
+{% endblock content %}

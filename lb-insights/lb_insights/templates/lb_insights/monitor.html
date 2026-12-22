@@ -1,0 +1,8 @@
+{% if monitor %}
+  <div class="lbi-node-title"><a href="{{ monitor.url }}">{{ monitor.label }}</a></div>
+  <dl class="lbi-kv lbi-kv-small">
+    <div><dt>Type</dt><dd>{{ monitor.type }}</dd></div><div><dt>Target port</dt><dd>{{ monitor.port|default_if_none:"—" }}</dd></div>
+    <div><dt>Interval (s)</dt><dd>{{ monitor.interval|default_if_none:"—" }}</dd></div><div><dt>Retries</dt><dd>{{ monitor.retry|default_if_none:"—" }}</dd></div>
+    <div><dt>Timeout (s)</dt><dd>{{ monitor.timeout|default_if_none:"—" }}</dd></div>
+  </dl>
+{% else %}<p class="lbi-subtle">No visible monitor configuration.</p>{% endif %}
