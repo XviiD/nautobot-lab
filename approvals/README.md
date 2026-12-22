@@ -166,3 +166,44 @@ POST returnerar aktuell approval-status och processed_review_id. 400 vid ogiltig
 Token tillhör användaren som faktiskt godkänner. Write enabled krävs för POST, men användaren behöver inte Change på PolicyRule eller direkt skrivbehörighet på Review. Lämna AAP-token read-only. Skicka aldrig en användares token till klientloggar eller lagra den i webbläsarens localStorage; använd TLS och skyddad portal-backend. Ingen impersonation via payload eller generisk service-token som kan godkänna för alla team. Om portalen använder SSO utan användarspecifika Nautobot-identiteter behövs separat betrodd identitetsintegration; denna version implementerar inte delegerad OAuth/token exchange. Befintlig möjlighet till självgodkännande, snapshotbegränsningar och riskklassningsskydd är oförändrade.
 
 Testa GUI/API-korsning: skicka via API, godkänn Linux i GUI, godkänn risk via API. Testa read-only-token, fel grupp, fel review_id, ändrad regel före beslut, dubbla POST, avslag, oförändrade delgodkännanden och AAP-gate. Enhetstester i tests/test_workflow.py, kör i labbet innan produktionssättning.
+
+### Automatiska integrationstester (CI)
+
+[Nautobot approval integration](../.github/workflows/approval-integration.yml) kör
+befintliga enhetstester och nya databasintegrationstester som två oberoende
+GitHub Actions-jobb vid ändringar i approvals: PostgreSQL 16 och MySQL 8.4.
+Matrisen använder Python 3.12, Nautobot 3.1.8, Firewall Models 3.0.1 och Redis 7.
+MySQL-testdatabasen använder case-sensitive `utf8mb4_0900_as_cs`.
+Versionerna är en reproducerbar testbaslinje, inte en rekommendation om
+produktionsversion; ändra dem i workflow-filen när produktionsversionen valts.
+
+Testerna använder riktiga Nautobot-modeller, Object Permissions, grupper,
+API-tokens, databasskrivningar och REST-anrop. De kontrollerar bland annat:
+
+- Read-only-token, felaktig grupp, objekt utan View och försök till impersonation.
+- Low/Medium/High, separata risk- och destinationsteam, samt blockerad riskklass.
+- Ändrad riskklass/destination/tjänst, återanvändning av oförändrade godkännanden.
+- Inaktuella review-ID/snapshot, upprepade beslut, avslag och audit-identitet.
+- GUI/API-kombination och att AAP:s read-only gate endast blir true för en
+  färdiggodkänd aktuell version.
+
+Inga externa Check Point- eller AAP-anrop görs, och inga produktionsuppgifter
+behövs. Varje CI-jobb har tillfälliga databaser och Redis. Inga databaser
+migreras eller ändras i någon befintlig Nautobot-installation.
+
+För motsvarande lokal körning, starta disponibla databaser och Redis på
+loopback (använd aldrig produktionsdatabasen). Installera samma beroenden
+som CI och kör från repots rot:
+
+```bash
+export NAUTOBOT_ROOT="$(mktemp -d)"
+export NAUTOBOT_REDIS_HOST=127.0.0.1
+export CI_DB_ENGINE=postgresql CI_DB_USER=ci CI_DB_PASSWORD=nautobot-ci-only CI_DB_PORT=5432
+nautobot-server --config="$PWD/approvals/ci/nautobot_config.py" \
+  test destination_approvals.tests --noinput --verbosity=2
+# MySQL: byt CI_DB_ENGINE=mysql CI_DB_USER=root CI_DB_PORT=3306
+```
+
+Django skapar och tar bort `test_nautobot_ci`; databasanvändaren måste ha
+rättigheter för detta i den lokala testinstansen. Kontrollera båda jobbens
+resultat på PR:n före merge.
