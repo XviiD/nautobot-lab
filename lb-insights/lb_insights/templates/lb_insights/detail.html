@@ -1,0 +1,103 @@
+<article class="lbi-panel lbi-detail">
+  <header class="lbi-panel-head">
+    <div><div class="lbi-eyebrow">VIRTUAL SERVER · VISUAL OVERVIEW</div><h2 class="lbi-detail-title">{{ detail.name }}</h2><p>Native service topology and inventory settings</p></div>
+    <div class="lbi-chips">{% if detail.enabled %}<span class="lbi-pill lbi-green">Enabled</span>{% else %}<span class="lbi-pill">Disabled</span>{% endif %}<a class="btn btn-secondary btn-sm" href="{{ detail.native_url }}">Native object ↗</a><a class="btn btn-secondary btn-sm" href="{{ detail.visual_url }}">Visual tab ↗</a></div>
+  </header>
+  <div class="lbi-topology">
+    <div class="lbi-graph-label">CONFIGURED TRAFFIC FLOW</div>
+    <div class="lbi-node lbi-vip">
+      <div class="lbi-eyebrow">01 · FRONTEND / LISTENER</div><div class="lbi-main-value">{{ detail.listener }}</div>
+      <div class="lbi-chips"><span class="lbi-pill lbi-blue">{{ detail.protocol }}</span><span class="lbi-pill">{{ detail.layer }}</span>{% if not detail.enabled %}<span class="lbi-pill lbi-amber">Disabled</span>{% endif %}</div>
+      {% if detail.dns %}<p>{{ detail.dns }}</p>{% endif %}{% if detail.vip %}<a href="{{ detail.vip.url }}" class="lbi-link">IPAM address ↗</a>{% endif %}
+    </div>
+    <div class="lbi-connector"></div>
+    <div class="lbi-settings-nodes">
+      <div class="lbi-node"><div class="lbi-eyebrow">02 · TLS / SSL</div><div class="lbi-node-title">{% if detail.ssl_offload %}SSL offload enabled{% else %}SSL offload disabled{% endif %}</div><span class="lbi-subtle">Certificate profiles below</span></div>
+      <div class="lbi-node"><div class="lbi-eyebrow">03 · SOURCE NAT</div><div class="lbi-node-title">{{ detail.snat_type }}</div>{% if detail.snat_pool %}<a href="{{ detail.snat_pool.url }}"><code>{{ detail.snat_pool.label }}</code></a>{% else %}<span class="lbi-subtle">No visible NAT pool</span>{% endif %}</div>
+    </div>
+    <div class="lbi-connector"></div>
+    <div class="lbi-node lbi-pool">
+      <div class="lbi-eyebrow">04 · BACKEND POOL</div>
+      {% if detail.pool %}
+        <div class="lbi-node-title"><a href="{{ detail.pool.url }}">{{ detail.pool.label }}</a></div>
+        <div class="lbi-chips"><span class="lbi-pill lbi-blue">{{ detail.pool.algorithm }}</span><span class="lbi-pill">{{ detail.member_stats.total }} visible members</span></div>
+        {% if detail.pool.monitor %}<div class="lbi-subtle">Monitor: <a href="{{ detail.pool.monitor.url }}">{{ detail.pool.monitor.label }}</a></div>{% endif %}
+      {% else %}<div class="lbi-node-title">No visible pool</div><p class="lbi-subtle">Unassigned or not available with current permissions.</p>{% endif %}
+    </div>
+    {% if detail.pool %}
+      <div class="lbi-connector"></div>
+      <div class="lbi-member-head"><div class="lbi-eyebrow">05 · POOL MEMBERS</div><div class="lbi-chips"><span class="lbi-pill lbi-green">{{ detail.member_stats.active }} active</span><span class="lbi-pill lbi-amber">{{ detail.member_stats.maintenance }} maintenance</span><span class="lbi-pill lbi-red">{{ detail.member_stats.failed }} failed</span>{% if detail.member_stats.other %}<span class="lbi-pill">{{ detail.member_stats.other }} other</span>{% endif %}</div></div>
+      <div class="lbi-members">
+        {% for member in detail.members %}
+        <details class="lbi-node lbi-member lbi-member-{{ member.badge }}" data-testid="pool-member">
+          <summary>
+            <div class="lbi-between"><span class="lbi-pill lbi-{{ member.badge }}"><span class="lbi-dot"></span>{{ member.status }}</span><span class="lbi-subtle">Details</span></div>
+            <div class="lbi-node-title">{{ member.label }}</div><code class="lbi-address">{{ member.listener }}</code>
+          </summary>
+          <div class="lbi-member-details">
+            <dl class="lbi-kv lbi-kv-small"><div><dt>Port</dt><dd>{{ member.port }}</dd></div><div><dt>SSL offload</dt><dd>{{ member.ssl_offload|yesno:"Enabled,Disabled" }}</dd></div></dl>
+            <div class="lbi-eyebrow">{{ member.monitor_source }}</div>
+            {% include "lb_insights/monitor.html" with monitor=member.monitor only %}
+            {% if member.certificate_links %}<div class="lbi-eyebrow">Certificate profiles</div><ul class="lbi-links">{% for cert in member.certificate_links %}<li><a href="{{ cert.url }}">{{ cert.label }}</a></li>{% endfor %}</ul>{% endif %}
+            <a class="lbi-link" href="{{ member.url }}">Native member ↗</a>{% if member.ip_link %} · <a class="lbi-link" href="{{ member.ip_link.url }}">IPAM ↗</a>{% endif %}
+          </div>
+        </details>
+        {% empty %}<div class="lbi-empty">No pool members visible with current permissions.</div>{% endfor %}
+      </div>
+      {% if detail.members_limited %}<p class="lbi-subtle">Showing the first 200 visible members; view the <a href="{{ detail.pool.url }}">native pool</a> for the full list.</p>{% endif %}
+    {% endif %}
+  </div>
+</article>
+
+<div class="lbi-detail-grid">
+  <section class="lbi-panel">
+    <header class="lbi-panel-head"><div><h2>Settings</h2><p>Virtual server configuration</p></div></header>
+    <div class="lbi-panel-body">
+      <dl class="lbi-kv">
+        <div><dt>Listener</dt><dd>{{ detail.listener }}</dd></div><div><dt>Protocol / type</dt><dd>{{ detail.protocol }} · {{ detail.layer }}</dd></div>
+        <div><dt>SSL offload</dt><dd>{{ detail.ssl_offload|yesno:"Enabled,Disabled" }}</dd></div><div><dt>Source NAT</dt><dd>{{ detail.snat_type }}</dd></div>
+        <div><dt>Tenant</dt><dd>{% if detail.tenant %}<a href="{{ detail.tenant.url }}">{{ detail.tenant.label }}</a>{% else %}Unavailable{% endif %}</dd></div>
+        <div><dt>Last object update</dt><dd>{{ detail.last_updated|date:"Y-m-d H:i" }}</dd></div>
+      </dl>
+    </div>
+  </section>
+  <section class="lbi-panel">
+    <header class="lbi-panel-head"><div><h2>Health check configuration</h2><p>Configured monitor parameters, not observations</p></div></header>
+    <div class="lbi-panel-body">
+      <div class="lbi-eyebrow">POOL-LEVEL MONITOR</div>{% include "lb_insights/monitor.html" with monitor=detail.pool.monitor only %}
+      <div class="lbi-divider"></div><div class="lbi-eyebrow">VIRTUAL SERVER MONITOR</div>{% include "lb_insights/monitor.html" with monitor=detail.vs_monitor only %}
+      <p class="lbi-subtle">A member-specific monitor takes precedence over its pool monitor.</p>
+    </div>
+  </section>
+</div>
+
+<section class="lbi-panel">
+  <header class="lbi-panel-head"><div><h2>Certificate profiles</h2><p>{{ detail.cert_total }} visible profiles associated with the VIP or visible backend members</p></div></header>
+  <div class="lbi-scroll"><table class="lbi-table">
+    <thead><tr><th>Profile</th><th>Type</th><th>Association</th><th>Expiration</th><th>Days remaining</th><th>Inventory expiry</th></tr></thead>
+    <tbody>{% for cert in detail.certificates %}
+      <tr data-testid="certificate-profile"><td><a class="lbi-row-title" href="{{ cert.url }}">{{ cert.label }}</a>{% if cert.cipher %}<div class="lbi-subtle">{{ cert.cipher }}</div>{% endif %}</td>
+        <td>{{ cert.type }}</td><td>{% if cert.direct %}<span class="lbi-pill lbi-blue">Virtual server</span>{% endif %} {% if cert.backend %}<span class="lbi-pill">Pool member</span>{% endif %}</td>
+        <td>{{ cert.expires|date:"Y-m-d"|default:"—" }}</td><td>{{ cert.days|default_if_none:"—" }}</td><td><span class="lbi-pill lbi-{{ cert.badge }}">{{ cert.expiry_label }}</span></td></tr>
+      {% empty %}<tr><td colspan="6" class="lbi-empty">No visible certificate profiles.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if detail.certs_limited %}<footer class="lbi-panel-foot">Showing the first 100 visible profiles, sorted by expiration.</footer>{% endif %}
+  <div class="lbi-panel-body lbi-subtle">Expiration is computed from stored profile metadata. Certificates and private key material are never read from BIG-IP or displayed here.</div>
+</section>
+<div class="lbi-detail-grid">
+  <section class="lbi-panel">
+    <header class="lbi-panel-head"><div><h2>Assignment / HA</h2><p>Configured device or redundancy group</p></div></header>
+    <div class="lbi-panel-body">
+      {% for assignment in detail.assignments %}<div class="lbi-between lbi-line"><span>{{ assignment.kind }}</span><a href="{{ assignment.url }}">{{ assignment.label }}</a></div>{% empty %}<p class="lbi-subtle">No visible assignment.</p>{% endfor %}
+      {% if detail.ha_strategy %}<p class="lbi-subtle">Strategy: {{ detail.ha_strategy }}</p>{% endif %}
+      {% for device in detail.ha_devices %}<div class="lbi-between lbi-line"><a href="{{ device.url }}">{{ device.label }}</a><span>Priority {{ device.priority|default_if_none:"—" }} · {{ device.status }}</span></div>{% endfor %}
+    </div>
+  </section>
+  <section class="lbi-panel">
+    <header class="lbi-panel-head"><div><h2>Shared pool</h2><p>{{ detail.shared_count }} other visible virtual servers share this pool</p></div></header>
+    <div class="lbi-panel-body">
+      {% for server in detail.shared_servers %}<div class="lbi-between lbi-line"><div><a href="{{ server.url }}">{{ server.name }}</a><div class="lbi-subtle">{{ server.listener }}</div></div><span class="lbi-pill{% if server.enabled %} lbi-green{% endif %}">{{ server.enabled|yesno:"Enabled,Disabled" }}</span></div>{% empty %}<p class="lbi-subtle">No other visible virtual servers using this pool.</p>{% endfor %}
+      {% if detail.shared_count > 30 %}<p class="lbi-subtle">Showing the first 30.</p>{% endif %}
+    </div>
+  </section>
+</div>

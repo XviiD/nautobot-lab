@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'approvals/**'
+      - 'lb-insights/**'
       - 'jobs/**'
       - 'lab_tests/**'
       - 'data/load-balancer-lab.yaml'
@@ -71,11 +72,11 @@ jobs:
       - name: Install pinned Nautobot and Firewall Models
         run: |
           python -m pip install 'nautobot[mysql]==3.1.8' 'nautobot-firewall-models==3.0.1'
-          python -m pip install --no-deps ./approvals
+          python -m pip install --no-deps ./approvals ./lb-insights
           python -m pip check
       - name: Run unit tests and real database/API integration tests
         run: |
           export NAUTOBOT_ROOT="$RUNNER_TEMP/nautobot-ci"
           export PYTHONPATH="$GITHUB_WORKSPACE"
           mkdir -p "$NAUTOBOT_ROOT"
-          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading --noinput --verbosity=2
+          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading lb_insights.tests --noinput --verbosity=2

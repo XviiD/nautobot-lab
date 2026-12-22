@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'lb_insights/insights.css' %}">{% endblock %}
+{% block page_title %}{% endblock %}
+{% block content %}
+<div class="lbi">
+  <header class="lbi-hero">
+    <div>
+      <div class="lbi-eyebrow">LOAD BALANCERS / INSIGHTS</div>
+      <h1>Load Balancer Insights</h1>
+      <p>Virtual servers, backend topology, TLS and service configuration.</p>
+    </div>
+    <div class="lbi-hero-meta"><span class="lbi-pill lbi-blue">Nautobot inventory</span><span class="lbi-subtle">Read-only · no live BIG-IP connection</span></div>
+  </header>
+  <div class="lbi-notice"><strong>Inventory status only.</strong> Status values are recorded in Nautobot, not live health checks. Counts reflect your filters and object permissions; restricted objects are omitted.</div>
+  <div class="lbi-kpis">
+    <article class="lbi-kpi"><div class="lbi-eyebrow">Virtual servers</div><div class="lbi-number" data-testid="kpi-servers">{{ summary.servers }}</div>
+      <div class="lbi-chips"><span class="lbi-pill lbi-green">{{ summary.enabled }} enabled</span><span class="lbi-pill">{{ summary.disabled }} disabled</span></div>
+    </article>
+    <article class="lbi-kpi"><div class="lbi-eyebrow">Distinct pools</div><div class="lbi-number" data-testid="kpi-pools">{{ summary.pools }}</div><p>Shared pools counted once</p></article>
+    <article class="lbi-kpi"><div class="lbi-eyebrow">Pool members</div><div class="lbi-number" data-testid="kpi-members">{{ summary.members.total }}</div>
+      <div class="lbi-chips"><span class="lbi-pill lbi-green">{{ summary.members.active }} active</span><span class="lbi-pill lbi-amber">{{ summary.members.maintenance }} maint.</span><span class="lbi-pill lbi-red">{{ summary.members.failed }} failed</span>{% if summary.members.other %}<span class="lbi-pill">{{ summary.members.other }} other</span>{% endif %}</div>
+    </article>
+    <article class="lbi-kpi"><div class="lbi-eyebrow">Distinct certificate profiles</div><div class="lbi-number" data-testid="kpi-certificates">{{ summary.certificates }}</div>
+      <div class="lbi-chips"><span class="lbi-pill lbi-red">{{ summary.cert_expired }} expired</span><span class="lbi-pill lbi-amber">{{ summary.cert_due }} due ≤ 30d</span>{% if summary.cert_unknown %}<span class="lbi-pill">{{ summary.cert_unknown }} unknown</span>{% endif %}</div>
+    </article>
+  </div>
+  <section class="lbi-panel">
+    <header class="lbi-panel-head"><div><h2>Virtual Servers</h2><p>{{ page.paginator.count }} visible listeners</p></div><a class="lbi-link" href="{% url 'load_balancers:virtualserver_list' %}">Native list ↗</a></header>
+    <form class="lbi-filters" method="get" action="{% url 'plugins:lb_insights:dashboard' %}">
+      <label class="lbi-search"><span>Search</span><input name="q" value="{{ filters.q }}" placeholder="Name, IP, VIP:port, DNS or pool" maxlength="120"></label>
+      <label><span>Enabled</span><select name="enabled"><option value="">All</option><option value="enabled"{% if filters.enabled == 'enabled' %} selected{% endif %}>Enabled</option><option value="disabled"{% if filters.enabled == 'disabled' %} selected{% endif %}>Disabled</option></select></label>
+      <label><span>Protocol</span><select name="protocol"><option value="">All</option>{% for key,label in options.protocols %}<option value="{{ key }}"{% if filters.protocol == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label><span>Tenant</span><select name="tenant"><option value="">All</option>{% for tenant in options.tenants %}<option value="{{ tenant.pk }}"{% if filters.tenant == tenant.pk|stringformat:"s" %} selected{% endif %}>{{ tenant.name }}</option>{% endfor %}</select></label>
+      <label><span>HA group</span><select name="ha_group"><option value="">All</option>{% for group in options.groups %}<option value="{{ group.pk }}"{% if filters.ha_group == group.pk|stringformat:"s" %} selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></label>
+      <label><span>Certificates</span><select name="certificate"><option value="">All</option><option value="due"{% if filters.certificate == 'due' %} selected{% endif %}>Due ≤ 30d / expired</option><option value="expired"{% if filters.certificate == 'expired' %} selected{% endif %}>Expired</option></select></label>
+      <div class="lbi-filter-actions"><button type="submit" class="btn btn-primary btn-sm">Apply</button><a class="btn btn-secondary btn-sm" href="{% url 'plugins:lb_insights:dashboard' %}">Reset</a></div>
+    </form>
+    <div class="lbi-scroll"><table class="lbi-table">
+      <thead><tr><th>Virtual server</th><th>VIP / Listener</th><th>Type</th><th>Configuration</th><th>Pool</th><th>Recorded active</th><th>HA group / Tenant</th></tr></thead>
+      <tbody>{% for row in rows %}
+        <tr{% if row.selected %} class="lbi-selected"{% endif %} data-testid="vs-row">
+          <td><a class="lbi-row-title" href="{{ row.url }}"{% if row.selected %} aria-current="true"{% endif %}>{{ row.name }}</a><a href="{{ row.native_url }}" aria-label="Open native object {{ row.name }}" class="lbi-row-native">↗</a></td>
+          <td><code>{{ row.listener }}</code></td><td><span class="lbi-pill">{{ row.protocol }}</span> {{ row.layer }}</td>
+          <td>{% if row.enabled %}<span class="lbi-pill lbi-green">Enabled</span>{% else %}<span class="lbi-pill">Disabled</span>{% endif %}</td>
+          <td>{% if row.pool %}<a href="{{ row.pool.url }}">{{ row.pool.label }}</a>{% else %}<span class="lbi-subtle">Unavailable</span>{% endif %}</td>
+          <td>{% if row.member_summary %}<span class="lbi-recorded">{{ row.member_summary.active }}/{{ row.member_summary.total }}</span> <small class="lbi-subtle">visible</small>{% else %}—{% endif %}</td>
+          <td>{% if row.group %}<a href="{{ row.group.url }}">{{ row.group.label }}</a>{% endif %}{% if row.tenant %}<div class="lbi-subtle"><a href="{{ row.tenant.url }}">{{ row.tenant.label }}</a></div>{% endif %}</td>
+        </tr>
+      {% empty %}<tr><td colspan="7" class="lbi-empty">No visible virtual servers match the filters.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <footer class="lbi-panel-foot"><span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page_size }} per page</span><div class="lbi-chips">{% if previous_url %}<a class="btn btn-secondary btn-sm" href="{{ previous_url }}">← Previous</a>{% endif %}{% if next_url %}<a class="btn btn-secondary btn-sm" href="{{ next_url }}">Next →</a>{% endif %}</div></footer>
+  </section>
+  {% if detail %}<div id="lb-selected">{% include "lb_insights/detail.html" %}</div>{% endif %}
+</div>
+{% endblock content %}
