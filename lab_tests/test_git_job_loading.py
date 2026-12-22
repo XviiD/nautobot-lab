@@ -4,10 +4,12 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from nautobot.apps.jobs import Job
 from nautobot.core.utils.module_loading import import_modules_privately
 from nautobot.extras.registry import registry
+from nautobot.extras.models import Job as JobModel, JobQueue
+from nautobot.extras.utils import refresh_job_model_from_job_class
 
 
 class GitJobLoadingTests(SimpleTestCase):
@@ -31,12 +33,50 @@ class GitJobLoadingTests(SimpleTestCase):
                     "ImportFirewallObjects", "ReadSparkFirmware", "SparkFirmwareHook", "ImportLoadBalancerLab",
                 })
                 self.assertTrue(all(issubclass(cls, Job) for cls in registered.values()))
+                for cls in registered.values():
+                    self.assertIsInstance(cls.grouping, str)
+                    self.assertIsInstance(cls.name, str)
+                load_balancer = next(cls for cls in registered.values() if cls.__name__ == "ImportLoadBalancerLab")
+                self.assertEqual(load_balancer.grouping, "Load Balancer Lab")
                 self.assertFalse(any(mod.startswith(f"{slug}.lab_tests.") for mod in sys.modules))
                 # Reload in the same process, as a second Git sync does.
                 for path in registered:
                     registry["jobs"].pop(path, None)
                 import_modules_privately(temp_dir, module_path=[slug, "jobs"], ignore_import_errors=False)
                 self.assertEqual({path for path in registry["jobs"] if path.startswith(f"{slug}.")}, set(registered))
+            finally:
+                for path in list(registry["jobs"]):
+                    if path.startswith(f"{slug}."):
+                        registry["jobs"].pop(path, None)
+                for mod in list(sys.modules):
+                    if mod == slug or mod.startswith(f"{slug}."):
+                        sys.modules.pop(mod, None)
+
+
+class GitJobRegistrationTests(TestCase):
+    def test_metadata_refresh_creates_and_updates_real_job_record(self):
+        # Exercise the actual metadata persistence function used by
+        # refresh_git_jobs(), with a class imported under a Git repository slug.
+        repo = Path(__file__).resolve().parents[1]
+        slug = "lb_lab_git_metadata_regression"
+        with TemporaryDirectory() as temp_dir:
+            checkout = Path(temp_dir) / slug
+            checkout.mkdir()
+            shutil.copyfile(repo / "__init__.py", checkout / "__init__.py")
+            shutil.copytree(repo / "jobs", checkout / "jobs", ignore=shutil.ignore_patterns("__pycache__"))
+            try:
+                import_modules_privately(temp_dir, module_path=[slug, "jobs"], ignore_import_errors=False)
+                job_class = registry["jobs"][f"{slug}.jobs.load_balancer_lab.ImportLoadBalancerLab"]
+                self.assertEqual(job_class.grouping, "Load Balancer Lab")
+                record, created = refresh_job_model_from_job_class(JobModel, job_class, JobQueue)
+                self.assertIsNotNone(record)
+                self.assertTrue(created)
+                self.assertTrue(record.installed)
+                self.assertEqual(record.grouping, "Load Balancer Lab")
+                self.assertTrue(record.name.startswith("Import load balancer lab from Git"))
+                updated, created = refresh_job_model_from_job_class(JobModel, job_class, JobQueue)
+                self.assertFalse(created)
+                self.assertEqual(updated.pk, record.pk)
             finally:
                 for path in list(registry["jobs"]):
                     if path.startswith(f"{slug}."):
