@@ -9,5 +9,5 @@
 <td><small>{{ row.rule.request_id }}</small><a href="{% url 'plugins:destination_approvals:detail' row.rule.pk %}">{{ row.rule.name }}</a></td>
 <td>{{ row.data.risk_level|upper }}</td><td>{{ row.mine|join:", " }}</td><td><span class="da-state {% if row.waiting %}da-due{% else %}da-{{ row.state }}{% endif %}">{{ row.label }}</span></td>
 </tr>{% endfor %}</tbody></table></div>
-{% else %}<p class="da-box">Du har inga labbregler att granska för dina destinations- eller riskteam.</p>{% endif %}
+{% else %}<p class="da-box">Du har inga labbregler att granska för dina käll-, destinations- eller riskteam.</p>{% endif %}
 {% endblock %}
