@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'vpn_insights/insights.css' %}">{% endblock %}
+{% block page_title %}{% endblock %}
+{% block content %}
+<div class="vpi">
+  <header class="vpi-hero"><div><div class="vpi-eyebrow">VPN / INSIGHTS</div><h1>VPN Insights</h1><p>Site-to-site connectivity, endpoint topology and tunnel configuration.</p></div><div class="vpi-hero-meta"><span class="vpi-pill vpi-blue">Nautobot inventory</span><span class="vpi-subtle">Read-only · no live gateway polling</span></div></header>
+  <div class="vpi-notice"><strong>Recorded status only.</strong> Status reflects the Nautobot inventory, not negotiated SAs or live connectivity. Filters and object permissions apply to all counts and topology.</div>
+  <div class="vpi-kpis">
+    <article class="vpi-kpi"><div class="vpi-eyebrow">Visible tunnels</div><div class="vpi-number">{{ summary.total }}</div><p>{{ summary.endpoints }} endpoints · {{ summary.vpns }} VPN groups</p></article>
+    <article class="vpi-kpi"><div class="vpi-eyebrow">Recorded up</div><div class="vpi-number vpi-text-up">{{ summary.up }}</div><p>{{ summary.up_pct }}% of filtered tunnels</p></article>
+    <article class="vpi-kpi"><div class="vpi-eyebrow">Recorded down</div><div class="vpi-number vpi-text-down">{{ summary.down }}</div><p>{{ summary.down_pct }}% of filtered tunnels</p></article>
+    <article class="vpi-kpi"><div class="vpi-eyebrow">Maintenance / other</div><div class="vpi-number vpi-text-maintenance">{{ summary.maintenance }} <small>/ {{ summary.other }}</small></div><p>No live health inference</p></article>
+  </div>
+  <section class="vpi-panel">
+    <header class="vpi-panel-head"><div><h2>Tunnel health distribution</h2><p>Based on recorded status across the filtered inventory</p></div><div class="vpi-chips"><span class="vpi-pill vpi-green">{{ summary.up }} up</span><span class="vpi-pill vpi-red">{{ summary.down }} down</span><span class="vpi-pill vpi-amber">{{ summary.maintenance }} maintenance</span><span class="vpi-pill">{{ summary.other }} other</span></div></header>
+    <div class="vpi-status-bar" role="img" aria-label="Up {{ summary.up }}, down {{ summary.down }}, maintenance {{ summary.maintenance }}, other {{ summary.other }}"><span class="vpi-seg-up" style="flex:{{ summary.up }}"></span><span class="vpi-seg-down" style="flex:{{ summary.down }}"></span><span class="vpi-seg-maintenance" style="flex:{{ summary.maintenance }}"></span><span class="vpi-seg-other" style="flex:{{ summary.other }}"></span></div>
+    <form class="vpi-filters" method="get" action="{% url 'plugins:vpn_insights:dashboard' %}">
+      <label class="vpi-search"><span>Search</span><input name="q" value="{{ filters.q }}" placeholder="Tunnel, site, VPN, FQDN or IP" maxlength="120"></label>
+      <label><span>Recorded status</span><select name="status"><option value="">All</option><option value="up"{% if filters.status == "up" %} selected{% endif %}>Up / Active</option><option value="down"{% if filters.status == "down" %} selected{% endif %}>Down / Failed</option><option value="maintenance"{% if filters.status == "maintenance" %} selected{% endif %}>Maintenance</option><option value="other"{% if filters.status == "other" %} selected{% endif %}>Other</option></select></label>
+      <label><span>VPN group</span><select name="vpn"><option value="">All</option>{% for item in options.vpns %}<option value="{{ item.pk }}"{% if filters.vpn == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
+      <label><span>Tenant</span><select name="tenant"><option value="">All</option>{% for item in options.tenants %}<option value="{{ item.pk }}"{% if filters.tenant == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
+      <label><span>Encapsulation</span><select name="encapsulation"><option value="">All</option>{% for key,label in options.encapsulations %}<option value="{{ key }}"{% if filters.encapsulation == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <div class="vpi-filter-actions"><button class="btn btn-primary btn-sm">Apply</button><a class="btn btn-secondary btn-sm" href="{% url 'plugins:vpn_insights:dashboard' %}">Reset</a></div>
+    </form>
+  </section>
+  <section class="vpi-panel">
+    <header class="vpi-panel-head"><div><h2>Tunnel topology</h2><p>Endpoint A grouped by visible identity · select a link to inspect its tunnel</p></div><span class="vpi-pill">{{ rows|length }} links on this page</span></header>
+    <div class="vpi-topology">
+      {% for group in graph %}
+      <div class="vpi-hub-group">
+        <div class="vpi-hub"><div class="vpi-node-icon" aria-hidden="true">◈</div><div class="vpi-eyebrow">Endpoint A</div>{% if group.a %}<a href="{{ group.a.url }}">{{ group.a.label }}</a><div class="vpi-subtle">{{ group.a.fqdn }}</div>{% else %}<strong>Unavailable</strong>{% endif %}<span class="vpi-pill">{{ group.links|length }} links</span></div>
+        <div class="vpi-spokes">{% for row in group.links %}
+          <a class="vpi-spoke vpi-state-{{ row.state }}{% if row.selected %} vpi-spoke-selected{% endif %}" href="{{ row.url }}"{% if row.selected %} aria-current="true"{% endif %}><span class="vpi-edge" aria-hidden="true"></span><span class="vpi-spoke-inner"><span class="vpi-spoke-title">{% if row.z %}{{ row.z.label }}{% else %}Unavailable endpoint{% endif %}</span><span class="vpi-spoke-meta"><span class="vpi-pill vpi-{{ row.badge }}">{{ row.status }}</span><span>{{ row.encapsulation }}</span></span><small>{{ row.name }}</small></span></a>
+        {% endfor %}</div>
+      </div>
+      {% empty %}<p class="vpi-empty">No visible tunnels match the filters.</p>{% endfor %}
+    </div>
+    <footer class="vpi-panel-foot"><span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} tunnels</span><div class="vpi-chips">{% if previous_url %}<a class="btn btn-secondary btn-sm" href="{{ previous_url }}">← Previous</a>{% endif %}{% if next_url %}<a class="btn btn-secondary btn-sm" href="{{ next_url }}">Next →</a>{% endif %}</div></footer>
+  </section>
+  {% if detail %}<div id="vpn-selected">{% include "vpn_insights/detail.html" %}</div>{% endif %}
+  <section class="vpi-panel">
+    <header class="vpi-panel-head"><div><h2>Tunnel inventory</h2><p>Open any tunnel or select it for the visual overview</p></div><a href="{% url 'vpn:vpntunnel_list' %}">Native list ↗</a></header>
+    <div class="vpi-scroll"><table class="vpi-table"><thead><tr><th>Tunnel</th><th>Endpoint A</th><th>Endpoint Z</th><th>Status</th><th>VPN group</th><th>Encapsulation</th></tr></thead><tbody>
+    {% for row in rows %}<tr{% if row.selected %} class="vpi-selected"{% endif %}><td><a href="{{ row.url }}">{{ row.name }}</a> <a href="{{ row.native }}" aria-label="Open native tunnel">↗</a></td><td>{{ row.a.label|default:"Unavailable" }}</td><td>{{ row.z.label|default:"Unavailable" }}</td><td><span class="vpi-pill vpi-{{ row.badge }}">{{ row.status }}</span></td><td>{% if row.vpn %}<a href="{{ row.vpn.url }}">{{ row.vpn.label }}</a>{% else %}—{% endif %}</td><td>{{ row.encapsulation }}</td></tr>{% empty %}<tr><td colspan="6">No visible tunnels.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+</div>
+{% endblock %}

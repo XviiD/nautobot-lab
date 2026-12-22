@@ -1,0 +1,6 @@
+{% extends "generic/object_retrieve.html" %}
+{% load static %}
+{% block extra_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'vpn_insights/insights.css' %}">{% endblock %}
+{% block content %}
+<div class="vpi"><div class="vpi-notice"><strong>Recorded status only.</strong> No live gateway polling. All related records respect your permissions.</div>{% include "vpn_insights/detail.html" %}<a href="{% url 'plugins:vpn_insights:dashboard' %}">← VPN Insights dashboard</a></div>
+{% endblock %}

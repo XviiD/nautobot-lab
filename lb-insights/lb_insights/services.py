@@ -10,6 +10,7 @@ from ipaddress import ip_address
 from uuid import UUID
 
 from django.db.models import Count, F, Q
+from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -172,10 +173,10 @@ def filter_options(user):
 
 
 def _status_summary(members):
-    summary = members.aggregate(
-        total=Count("pk"), active=Count("pk", filter=Q(status__name__iexact="active")),
-        maintenance=Count("pk", filter=Q(status__name__iexact="maintenance")),
-        failed=Count("pk", filter=Q(status__name__iexact="failed")),
+    summary = members.annotate(status_normalized=Lower("status__name")).aggregate(
+        total=Count("pk"), active=Count("pk", filter=Q(status_normalized="active")),
+        maintenance=Count("pk", filter=Q(status_normalized="maintenance")),
+        failed=Count("pk", filter=Q(status_normalized="failed")),
     )
     summary["other"] = summary["total"] - summary["active"] - summary["maintenance"] - summary["failed"]
     for key in ("active", "maintenance", "failed", "other"):
@@ -219,8 +220,8 @@ def server_rows(user, servers, values, page_number, selected):
     groups = _related(DeviceRedundancyGroup, user, [s.device_redundancy_group_id for s in servers])
     stats = {
         row["load_balancer_pool_id"]: row for row in visible(LoadBalancerPoolMember, user)
-        .filter(load_balancer_pool_id__in=pools.keys()).order_by().values("load_balancer_pool_id")
-        .annotate(total=Count("pk"), active=Count("pk", filter=Q(status__name__iexact="active")))
+        .filter(load_balancer_pool_id__in=pools.keys()).annotate(status_normalized=Lower("status__name")).order_by().values("load_balancer_pool_id")
+        .annotate(total=Count("pk"), active=Count("pk", filter=Q(status_normalized="active")))
     }
     return [{
         "id": s.pk, "name": s.name, "selected": s.pk == selected,
