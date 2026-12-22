@@ -6,3 +6,5 @@
   and visual service topology on existing Nautobot load balancer models.
 - [VPN Insights & VPN-labb](vpn-insights/README.md) – native VPN-dashboard,
   färgkodad tunnelgraf, status, endpoints, IKE/IPsec-profiler och 24 fiktiva tunnlar.
+- [Kubernetes Insights & lab](k8s-insights/README.md) – native Nautobot app,
+  90 fiktiva pods, 132 containers, health, Ingress/Service och network policies.

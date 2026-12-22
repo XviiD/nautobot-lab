@@ -1,0 +1,527 @@
+# All clusters, registry names, IPs, workloads and policies are fictitious.
+schema_version: 1
+clusters:
+- name: K8S-LAB-prod
+  version: v1.31.6
+  platform: OpenShift (simulated)
+  faults:
+    apps/api/2: CrashLoopBackOff
+    apps/catalog/1: ImagePullBackOff
+    payments/payment-api/3: Pending
+    data/redis/1: OOMKilled
+    observability/loki/1: Failed
+- name: K8S-LAB-test
+  version: v1.31.6
+  platform: Kubernetes (simulated)
+  faults:
+    apps/web/2: CrashLoopBackOff
+    apps/worker/1: Pending
+    platform/metrics-agent/1: ImagePullBackOff
+    payments/ledger/1: Failed
+namespaces:
+  apps:
+    labels:
+      zone: frontend
+    workloads:
+    - name: web
+      kind: Deployment
+      replicas: 4
+      port: 8080
+      sidecar: true
+    - name: api
+      kind: Deployment
+      replicas: 4
+      port: 8443
+      sidecar: true
+    - name: catalog
+      kind: Deployment
+      replicas: 3
+      port: 8080
+      sidecar: true
+    - name: worker
+      kind: Deployment
+      replicas: 2
+      port: 9000
+      sidecar: false
+    services:
+    - name: web
+      selector:
+        app: web
+      ports:
+      - name: app
+        port: 8080
+        targetPort: 8080
+        protocol: TCP
+    - name: api
+      selector:
+        app: api
+      ports:
+      - name: app
+        port: 8443
+        targetPort: 8443
+        protocol: TCP
+    - name: catalog
+      selector:
+        app: catalog
+      ports:
+      - name: app
+        port: 8080
+        targetPort: 8080
+        protocol: TCP
+    ingresses:
+    - name: shop
+      class: nginx
+      tls: true
+      routes:
+      - host: shop.lab.example
+        path: /
+        service: web
+        service_port: 8080
+      - host: shop.lab.example
+        path: /api
+        service: api
+        service_port: 8443
+    policies:
+    - name: default-deny
+      podSelector: {}
+      policyTypes:
+      - Ingress
+      - Egress
+      ingress: []
+      egress: []
+    - name: allow-dns
+      podSelector: {}
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: coredns
+        ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - name: allow-web-ingress
+      podSelector:
+        matchLabels:
+          app: web
+      policyTypes:
+      - Ingress
+      ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: ingress-nginx
+        ports:
+        - protocol: TCP
+          port: 8080
+      egress: []
+    - name: allow-api-ingress
+      podSelector:
+        matchLabels:
+          app: api
+      policyTypes:
+      - Ingress
+      ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: ingress-nginx
+        - podSelector:
+            matchLabels:
+              app: web
+        ports:
+        - protocol: TCP
+          port: 8443
+      egress: []
+    - name: web-to-api
+      podSelector:
+        matchLabels:
+          app: web
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - podSelector:
+            matchLabels:
+              app: api
+        ports:
+        - protocol: TCP
+          port: 8443
+    - name: api-to-payments
+      podSelector:
+        matchLabels:
+          app: api
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: payments
+          podSelector:
+            matchLabels:
+              app: payment-api
+        ports:
+        - protocol: TCP
+          port: 8443
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              app: postgres
+        ports:
+        - protocol: TCP
+          port: 5432
+  payments:
+    labels:
+      zone: restricted
+    workloads:
+    - name: payment-api
+      kind: Deployment
+      replicas: 4
+      port: 8443
+      sidecar: true
+    - name: ledger
+      kind: Deployment
+      replicas: 3
+      port: 8080
+      sidecar: true
+    - name: reconciliation
+      kind: Deployment
+      replicas: 2
+      port: 9000
+      sidecar: false
+    services:
+    - name: payment-api
+      selector:
+        app: payment-api
+      ports:
+      - name: app
+        port: 8443
+        targetPort: 8443
+        protocol: TCP
+    - name: ledger
+      selector:
+        app: ledger
+      ports:
+      - name: app
+        port: 8080
+        targetPort: 8080
+        protocol: TCP
+    ingresses: []
+    policies:
+    - name: default-deny
+      podSelector: {}
+      policyTypes:
+      - Ingress
+      - Egress
+      ingress: []
+      egress: []
+    - name: allow-dns
+      podSelector: {}
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: coredns
+        ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - name: allow-payment-ingress
+      podSelector:
+        matchLabels:
+          app: payment-api
+      policyTypes:
+      - Ingress
+      ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: apps
+          podSelector:
+            matchLabels:
+              app: api
+        ports:
+        - protocol: TCP
+          port: 8443
+      egress: []
+    - name: payment-egress
+      podSelector:
+        matchLabels:
+          app: payment-api
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
+            matchLabels:
+              app: postgres
+        ports:
+        - protocol: TCP
+          port: 5432
+      - to:
+        - ipBlock:
+            cidr: 203.0.113.0/28
+            except:
+            - 203.0.113.8/30
+        ports:
+        - protocol: TCP
+          port: 443
+  data:
+    labels:
+      zone: restricted
+    workloads:
+    - name: postgres
+      kind: StatefulSet
+      replicas: 3
+      port: 5432
+      sidecar: false
+    - name: redis
+      kind: StatefulSet
+      replicas: 3
+      port: 6379
+      sidecar: false
+    - name: mq
+      kind: StatefulSet
+      replicas: 2
+      port: 5672
+      sidecar: false
+    services:
+    - name: postgres
+      selector:
+        app: postgres
+      ports:
+      - name: app
+        port: 5432
+        targetPort: 5432
+        protocol: TCP
+    - name: redis
+      selector:
+        app: redis
+      ports:
+      - name: app
+        port: 6379
+        targetPort: 6379
+        protocol: TCP
+    - name: mq
+      selector:
+        app: mq
+      ports:
+      - name: app
+        port: 5672
+        targetPort: 5672
+        protocol: TCP
+    ingresses: []
+    policies:
+    - name: default-deny
+      podSelector: {}
+      policyTypes:
+      - Ingress
+      - Egress
+      ingress: []
+      egress: []
+    - name: allow-dns
+      podSelector: {}
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app: coredns
+        ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - name: allow-postgres
+      podSelector:
+        matchLabels:
+          app: postgres
+      policyTypes:
+      - Ingress
+      ingress:
+      - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: apps
+          podSelector:
+            matchLabels:
+              app: api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: payments
+          podSelector:
+            matchLabels:
+              app: payment-api
+        ports:
+        - protocol: TCP
+          port: 5432
+      egress: []
+  platform:
+    labels:
+      zone: infrastructure
+    workloads:
+    - name: ingress-nginx
+      kind: Deployment
+      replicas: 3
+      port: 443
+      sidecar: true
+    - name: coredns
+      kind: Deployment
+      replicas: 3
+      port: 53
+      sidecar: false
+      protocols:
+      - UDP
+      - TCP
+    - name: metrics-agent
+      kind: DaemonSet
+      replicas: 3
+      port: 9100
+      sidecar: false
+    services:
+    - name: ingress-nginx
+      selector:
+        app: ingress-nginx
+      ports:
+      - name: app
+        port: 443
+        targetPort: 443
+        protocol: TCP
+    - name: coredns
+      selector:
+        app: coredns
+      ports:
+      - name: dns-udp
+        port: 53
+        targetPort: 53
+        protocol: UDP
+      - name: dns-tcp
+        port: 53
+        targetPort: 53
+        protocol: TCP
+    ingresses: []
+    policies:
+    - name: dns-ingress
+      podSelector:
+        matchLabels:
+          app: coredns
+      policyTypes:
+      - Ingress
+      ingress:
+      - from:
+        - namespaceSelector: {}
+        ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+      egress: []
+  observability:
+    labels:
+      zone: infrastructure
+    workloads:
+    - name: prometheus
+      kind: StatefulSet
+      replicas: 2
+      port: 9090
+      sidecar: false
+    - name: grafana
+      kind: Deployment
+      replicas: 2
+      port: 3000
+      sidecar: false
+    - name: loki
+      kind: StatefulSet
+      replicas: 2
+      port: 3100
+      sidecar: false
+    services:
+    - name: prometheus
+      selector:
+        app: prometheus
+      ports:
+      - name: app
+        port: 9090
+        targetPort: 9090
+        protocol: TCP
+    - name: grafana
+      selector:
+        app: grafana
+      ports:
+      - name: app
+        port: 3000
+        targetPort: 3000
+        protocol: TCP
+    - name: loki
+      selector:
+        app: loki
+      ports:
+      - name: app
+        port: 3100
+        targetPort: 3100
+        protocol: TCP
+    ingresses:
+    - name: grafana
+      class: nginx
+      tls: true
+      routes:
+      - host: grafana.lab.example
+        path: /
+        service: grafana
+        service_port: 3000
+    policies:
+    - name: observability-egress
+      podSelector:
+        matchLabels:
+          app: prometheus
+      policyTypes:
+      - Egress
+      ingress: []
+      egress:
+      - to:
+        - namespaceSelector:
+            matchExpressions:
+            - key: zone
+              operator: In
+              values:
+              - frontend
+              - restricted
+              - infrastructure
+        ports:
+        - protocol: TCP
+          port: 9100

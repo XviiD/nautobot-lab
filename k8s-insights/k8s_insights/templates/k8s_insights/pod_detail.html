@@ -1,0 +1,24 @@
+<section class="k8i-panel">
+  <header class="k8i-panel-head"><div><div class="k8i-eyebrow">{{ detail.cluster }} / {{ detail.namespace }} / Selected pod</div><h2>{{ detail.name }}</h2><p>Ingress routing and Service selectors associated with this pod.</p></div><div class="k8i-chips"><span class="k8i-pill k8i-{{ detail.health.badge }}">{{ detail.health.label }}</span><a href="{{ detail.url }}">Inventory object ↗</a></div></header>
+  <div class="k8i-workflow">
+    <div class="k8i-stage"><div class="k8i-node-icon" aria-hidden="true">↪</div><div class="k8i-eyebrow">HTTP ingress</div><h2>Ingress routes</h2>{% for route in detail.routes %}<div class="k8i-route"><strong><a href="{{ route.ingress.url }}">{{ route.ingress.label }}</a></strong><div><code>{{ route.host }}{{ route.path }}</code></div><div class="k8i-subtle">{% if route.tls %}TLS configured · {% endif %}Backend: {{ route.service.label }}:{{ route.port }}</div></div>{% empty %}<p>No visible Ingress routes through matching services.</p>{% endfor %}</div>
+    <div class="k8i-connector" aria-hidden="true">→</div>
+    <div class="k8i-stage"><div class="k8i-node-icon" aria-hidden="true">◇</div><div class="k8i-eyebrow">Service</div><h2>Matching selectors</h2>{% for service in detail.services %}<div class="k8i-route"><strong><a href="{{ service.url }}">{{ service.label }}</a></strong><div><code>{{ service.ip|default:"No cluster IP" }}</code></div><div class="k8i-chips">{% for port in service.ports %}<span class="k8i-pill">{{ port }}</span>{% endfor %}</div></div>{% empty %}<p>No visible service selects this pod.</p>{% endfor %}</div>
+    <div class="k8i-connector" aria-hidden="true">→</div>
+    <div class="k8i-stage k8i-stage-pod"><div class="k8i-node-icon" aria-hidden="true">⬡</div><div class="k8i-eyebrow">Pod / workload</div><h2>{{ detail.name }}</h2><p><code>{{ detail.ip|default:"No IP recorded" }}</code></p><span class="k8i-pill k8i-{{ detail.health.badge }}">{{ detail.health.label }}</span>{% if detail.reason %}<p>{{ detail.reason }}</p>{% endif %}{% if detail.workload %}<p><a href="{{ detail.workload.url }}">{{ detail.workload.label }}</a> · {{ detail.kind }}</p><p>{{ detail.replicas.ready }}/{{ detail.replicas.total }} visible pods ready · {{ detail.desired }} desired replicas</p>{% endif %}</div>
+  </div>
+  <div class="k8i-facts"><div><div class="k8i-eyebrow">Node</div>{{ detail.node|default:"Not scheduled" }}</div><div><div class="k8i-eyebrow">Phase</div>{{ detail.phase }}</div><div><div class="k8i-eyebrow">Labels</div>{% for key,value in detail.labels.items %}<span class="k8i-pill">{{ key }}={{ value }}</span> {% endfor %}</div><div><div class="k8i-eyebrow">Inventory last modified</div>{{ detail.updated }}</div></div>
+</section>
+<section class="k8i-panel">
+  <header class="k8i-panel-head"><div><h2>Containers</h2><p>Visible container image, readiness, recorded state and restarts (up to 100).</p></div></header>
+  <div class="k8i-containers">{% for c in detail.containers %}<article class="k8i-container"><div class="k8i-container-title"><strong><a href="{{ c.get_absolute_url }}">{{ c.name }}</a></strong>{% if c.ready %}<span class="k8i-pill k8i-green">Ready</span>{% else %}<span class="k8i-pill k8i-red">Not ready</span>{% endif %}</div><p><code>{{ c.image }}</code></p><div class="k8i-chips"><span class="k8i-pill">{{ c.state }}</span><span class="k8i-pill">{{ c.restart_count }} restarts</span>{% if c.reason %}<span class="k8i-pill k8i-amber">{{ c.reason }}</span>{% endif %}</div><div class="k8i-chips">{% for port in c.ports %}<span class="k8i-pill">{{ port.protocol }}/{{ port.port }}</span>{% endfor %}</div></article>{% empty %}<p>No visible container records.</p>{% endfor %}</div>
+</section>
+<section class="k8i-panel">
+  <header class="k8i-panel-head"><div><h2>Network policy visualization</h2><p>Policies selecting this pod by Kubernetes label selectors; ingress and egress are independent.</p></div><span class="k8i-pill k8i-blue">Declared policy only</span></header>
+  <div class="k8i-notice"><strong>Policy rules are additive.</strong> Empty rules contribute no permissions in that direction; another selecting policy can still permit traffic. No visible selecting policy is not proof of unrestricted access. Matching peer pods are visible selector matches (bounded to 1,000 pods per cluster), not traffic. Both directions and the actual CNI enforcement matter.</div>
+  <div class="k8i-policy-flow">
+    {% include "k8s_insights/policy_column.html" with direction="Ingress →" data=detail.ingress %}
+    <div class="k8i-policy-center"><div aria-hidden="true">⬡</div><strong>{{ detail.name }}</strong><p>{{ detail.namespace }}</p><span>Selected pod</span></div>
+    {% include "k8s_insights/policy_column.html" with direction="→ Egress" data=detail.egress %}
+  </div>
+</section>
