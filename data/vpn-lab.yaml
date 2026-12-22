@@ -1,0 +1,206 @@
+# All endpoints and networks are fictional; no live integration.
+schema_version: 1
+namespace: VPN-LAB
+tenant: VPN-LAB
+endpoints:
+  stockholm:
+    fqdn: vpn-stockholm.lab.example
+    prefix: 198.51.100.0/28
+    kind: branch
+  goteborg:
+    fqdn: vpn-goteborg.lab.example
+    prefix: 198.51.100.16/28
+    kind: branch
+  malmo:
+    fqdn: vpn-malmo.lab.example
+    prefix: 198.51.100.32/28
+    kind: branch
+  uppsala:
+    fqdn: vpn-uppsala.lab.example
+    prefix: 198.51.100.48/28
+    kind: branch
+  vasteras:
+    fqdn: vpn-vasteras.lab.example
+    prefix: 198.51.100.64/28
+    kind: branch
+  orebro:
+    fqdn: vpn-orebro.lab.example
+    prefix: 198.51.100.80/28
+    kind: branch
+  linkoping:
+    fqdn: vpn-linkoping.lab.example
+    prefix: 198.51.100.96/28
+    kind: branch
+  umea:
+    fqdn: vpn-umea.lab.example
+    prefix: 198.51.100.112/28
+    kind: branch
+  lulea:
+    fqdn: vpn-lulea.lab.example
+    prefix: 198.51.100.128/28
+    kind: branch
+  sundsvall:
+    fqdn: vpn-sundsvall.lab.example
+    prefix: 198.51.100.144/28
+    kind: branch
+  jonkoping:
+    fqdn: vpn-jonkoping.lab.example
+    prefix: 198.51.100.160/28
+    kind: branch
+  karlstad:
+    fqdn: vpn-karlstad.lab.example
+    prefix: 198.51.100.176/28
+    kind: branch
+  dc-north:
+    fqdn: vpn-dc-north.lab.example
+    prefix: 203.0.113.0/28
+    kind: hub
+  dc-south:
+    fqdn: vpn-dc-south.lab.example
+    prefix: 203.0.113.16/28
+    kind: hub
+tunnels:
+- name: dc-north-stockholm
+  a: dc-north
+  z: stockholm
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-stockholm
+  a: dc-south
+  z: stockholm
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-goteborg
+  a: dc-north
+  z: goteborg
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-goteborg
+  a: dc-south
+  z: goteborg
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-malmo
+  a: dc-north
+  z: malmo
+  status: down
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-malmo
+  a: dc-south
+  z: malmo
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-uppsala
+  a: dc-north
+  z: uppsala
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-uppsala
+  a: dc-south
+  z: uppsala
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-vasteras
+  a: dc-north
+  z: vasteras
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-vasteras
+  a: dc-south
+  z: vasteras
+  status: maintenance
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-orebro
+  a: dc-north
+  z: orebro
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-orebro
+  a: dc-south
+  z: orebro
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-linkoping
+  a: dc-north
+  z: linkoping
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-linkoping
+  a: dc-south
+  z: linkoping
+  status: down
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-umea
+  a: dc-north
+  z: umea
+  status: up
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-umea
+  a: dc-south
+  z: umea
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-lulea
+  a: dc-north
+  z: lulea
+  status: down
+  vpn: wan-primary
+  profile: standard
+- name: dc-south-lulea
+  a: dc-south
+  z: lulea
+  status: up
+  vpn: wan-backup
+  profile: standard
+- name: dc-north-sundsvall
+  a: dc-north
+  z: sundsvall
+  status: maintenance
+  vpn: wan-primary
+  profile: partner
+- name: dc-south-sundsvall
+  a: dc-south
+  z: sundsvall
+  status: up
+  vpn: wan-backup
+  profile: partner
+- name: dc-north-jonkoping
+  a: dc-north
+  z: jonkoping
+  status: up
+  vpn: wan-primary
+  profile: partner
+- name: dc-south-jonkoping
+  a: dc-south
+  z: jonkoping
+  status: up
+  vpn: wan-backup
+  profile: partner
+- name: dc-north-karlstad
+  a: dc-north
+  z: karlstad
+  status: up
+  vpn: wan-primary
+  profile: partner
+- name: dc-south-karlstad
+  a: dc-south
+  z: karlstad
+  status: down
+  vpn: wan-backup
+  profile: partner

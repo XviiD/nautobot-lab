@@ -1,0 +1,18 @@
+<div class="vpi-endpoint">
+  <div class="vpi-eyebrow">Endpoint {{ side }}</div>
+  {% if endpoint %}
+  <div class="vpi-node-icon" aria-hidden="true">◈</div>
+  <h2><a href="{{ endpoint.url }}">{{ endpoint.label }}</a></h2>
+  {% if endpoint.role %}<span class="vpi-pill">{{ endpoint.role.label }}</span>{% endif %}
+  <dl class="vpi-fields">
+    {% if endpoint.fqdn %}<dt>Source FQDN</dt><dd><code>{{ endpoint.fqdn }}</code></dd>{% endif %}
+    {% if endpoint.ip %}<dt>Source IP</dt><dd><a href="{{ endpoint.ip.url }}">{{ endpoint.ip.label }}</a></dd>{% endif %}
+    {% if endpoint.device %}<dt>Device</dt><dd><a href="{{ endpoint.device.url }}">{{ endpoint.device.label }}</a></dd>{% endif %}
+    {% if endpoint.source_interface %}<dt>Source interface</dt><dd><a href="{{ endpoint.source_interface.url }}">{{ endpoint.source_interface.label }}</a></dd>{% endif %}
+    {% if endpoint.tunnel_interface %}<dt>Tunnel interface</dt><dd><a href="{{ endpoint.tunnel_interface.url }}">{{ endpoint.tunnel_interface.label }}</a></dd>{% endif %}
+  </dl>
+  <div class="vpi-eyebrow">Visible protected networks</div>
+  <div class="vpi-prefixes">{% for item in endpoint.prefixes %}<a href="{{ item.url }}" class="vpi-pill vpi-blue"><code>{{ item.label }}</code></a>{% empty %}<span class="vpi-subtle">None visible</span>{% endfor %}</div>
+  {% for item in endpoint.dynamic_groups %}<div class="vpi-subtle">Dynamic group · <a href="{{ item.url }}">{{ item.label }}</a></div>{% endfor %}
+  {% else %}<p>Endpoint unavailable.</p>{% endif %}
+</div>

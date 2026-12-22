@@ -1,0 +1,19 @@
+<section class="vpi-panel vpi-detail-panel">
+  <header class="vpi-panel-head"><div><div class="vpi-eyebrow">Selected tunnel · {{ detail.tunnel_id }}</div><h2>{{ detail.name }}</h2><p>{{ detail.description }}</p></div><div class="vpi-chips"><span class="vpi-pill vpi-{{ detail.badge }}">{{ detail.status }}</span><a href="{{ detail.native }}">Native object ↗</a></div></header>
+  <div class="vpi-tunnel-diagram">
+    {% include "vpn_insights/endpoint.html" with endpoint=detail.a side="A" %}
+    <div class="vpi-tunnel-center vpi-state-{{ detail.state }}"><div class="vpi-tunnel-line"></div><div class="vpi-tunnel-medallion"><span aria-hidden="true">⛓</span><strong>{{ detail.encapsulation }}</strong><span class="vpi-pill vpi-{{ detail.badge }}">{{ detail.status }}</span><small>Recorded tunnel state</small></div><div class="vpi-tunnel-line"></div></div>
+    {% include "vpn_insights/endpoint.html" with endpoint=detail.z side="Z" %}
+  </div>
+  <div class="vpi-detail-band"><div><div class="vpi-eyebrow">VPN group</div>{% if detail.vpn %}<a href="{{ detail.vpn.url }}">{{ detail.vpn.label }}</a>{% else %}Unavailable{% endif %}</div><div><div class="vpi-eyebrow">Tenant</div>{% if detail.tenant %}<a href="{{ detail.tenant.url }}">{{ detail.tenant.label }}</a>{% else %}Unavailable{% endif %}</div><div><div class="vpi-eyebrow">Inventory last modified</div>{{ detail.updated }}</div></div>
+</section>
+<section class="vpi-panel">
+  <header class="vpi-panel-head"><div><h2>VPN profiles &amp; crypto policies</h2><p>Configured associations only; a VPN group profile is not automatically inherited by tunnels.</p></div></header>
+  <div class="vpi-profiles">
+  {% for profile in detail.profiles %}
+    <article class="vpi-profile"><div class="vpi-eyebrow">{{ profile.sources }}</div><h2><a href="{{ profile.url }}">{{ profile.label }}</a></h2><div class="vpi-chips"><span class="vpi-pill">Keepalive {% if profile.keepalive %}enabled{% else %}disabled{% endif %}</span><span class="vpi-pill">NAT-T {% if profile.nat %}enabled{% else %}disabled{% endif %}</span>{% if profile.interval %}<span class="vpi-pill">{{ profile.interval }}s interval / {{ profile.retries|default_if_none:"—" }} retries</span>{% endif %}</div>
+      <div class="vpi-policy-grid"><div><div class="vpi-eyebrow">IKE / Phase 1</div>{% for policy in profile.phase1 %}<div class="vpi-policy"><a href="{{ policy.url }}">{{ policy.label }}</a><dl class="vpi-fields">{% for key,value in policy.settings %}{% if value %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endif %}{% endfor %}</dl></div>{% empty %}<p>No visible policy.</p>{% endfor %}</div><div><div class="vpi-eyebrow">IPsec / Phase 2</div>{% for policy in profile.phase2 %}<div class="vpi-policy"><a href="{{ policy.url }}">{{ policy.label }}</a><dl class="vpi-fields">{% for key,value in policy.settings %}{% if value %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endif %}{% endfor %}</dl></div>{% empty %}<p>No visible policy.</p>{% endfor %}</div></div>
+    </article>
+  {% empty %}<p>No visible profile associations.</p>{% endfor %}
+  </div>
+</section>

@@ -30,7 +30,7 @@ class GitJobLoadingTests(SimpleTestCase):
                 import_modules_privately(temp_dir, module_path=[slug, "jobs"], ignore_import_errors=False)
                 registered = {path: cls for path, cls in registry["jobs"].items() if path.startswith(f"{slug}.")}
                 self.assertEqual({cls.__name__ for cls in registered.values()}, {
-                    "ImportFirewallObjects", "ReadSparkFirmware", "SparkFirmwareHook", "ImportLoadBalancerLab",
+                    "ImportFirewallObjects", "ReadSparkFirmware", "SparkFirmwareHook", "ImportLoadBalancerLab", "ImportVPNLab",
                 })
                 self.assertTrue(all(issubclass(cls, Job) for cls in registered.values()))
                 for cls in registered.values():
@@ -77,6 +77,12 @@ class GitJobRegistrationTests(TestCase):
                 updated, created = refresh_job_model_from_job_class(JobModel, job_class, JobQueue)
                 self.assertFalse(created)
                 self.assertEqual(updated.pk, record.pk)
+                vpn_job = registry["jobs"][f"{slug}.jobs.vpn_lab.ImportVPNLab"]
+                self.assertEqual(vpn_job.grouping, "VPN Lab")
+                vpn_record, created = refresh_job_model_from_job_class(JobModel, vpn_job, JobQueue)
+                self.assertTrue(created)
+                self.assertTrue(vpn_record.installed)
+                self.assertTrue(vpn_record.name.startswith("Import VPN lab from Git"))
             finally:
                 for path in list(registry["jobs"]):
                     if path.startswith(f"{slug}."):
