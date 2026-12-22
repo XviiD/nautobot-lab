@@ -207,3 +207,114 @@ nautobot-server --config="$PWD/approvals/ci/nautobot_config.py" \
 Django skapar och tar bort `test_nautobot_ci`; databasanvändaren måste ha
 rättigheter för detta i den lokala testinstansen. Kontrollera båda jobbens
 resultat på PR:n före merge.
+
+## Selektivt källgodkännande (0.5.0)
+
+Utöver destinationsägare och riskansvariga kan ett IPAM-prefix nu kräva
+godkännande från sin egen källägare. Detta är opt-in och använder befintlig
+godkännandemotor, UI, historik, REST API och AAP-gate. Ingen ny databasmodell
+eller migration behövs.
+
+### Konfigurera prefix
+
+Skapa två Custom Fields via **Extensibility → Custom Fields**, Content Type
+`ipam.prefix`:
+
+| Key | Typ | Default | Betydelse |
+|---|---|---|---|
+| `source_approval_required` | Boolean | False | Kräver källgodkännande |
+| `source_approval_group` | Text | Tomt | Exakt namn på Nautobot User Group |
+
+Exempel: prefix `192.0.2.0/28` har required=true och gruppen
+`Source Approvers`. Gruppnamnet måste finnas exakt; saknad/ogiltig grupp
+blockerar berörda regler. Välj en befintlig grupp eller skapa en ny i Nautobot.
+
+PATCH via ordinarie IPAM API från betrodd admin-/policyidentitet:
+
+```bash
+curl -sS --fail-with-body -X PATCH "$NAUTOBOT_URL/api/ipam/prefixes/$PREFIX_ID/" \
+  -H "Authorization: Token $PREFIX_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"custom_fields":{"source_approval_required":true,"source_approval_group":"Source Approvers"}}'
+```
+
+**Behörighet:** Ge gruppen View på relevanta Policy Rule-objekt genom vanliga
+Nautobot Object Permissions, precis som för destinationsägare. Exempel för
+labbets specifika testregel: constraint `{"request_id":"LAB-FLOW-001"}`.
+Använd en så snäv tilldelning som verksamhetens portal eller automation kan
+förvalta; medlemskap i gruppen ger inte automatiskt läsbehörighet. Appens
+Mina godkännanden filtrerar därtill på aktuellt källansvar och den matchande
+IPAM-nätmängden. API:t verifierar gruppmedlemskap och View vid varje beslut.
+Ge inte beställare/godkännare obehörig Change/Add/Delete på IPAM-prefix eller
+andra objekt som kan påverka källpolicyn: prefixklassificeringen ägs av en
+betrodd administratör/klassificeringstjänst. Nautobots vanliga
+objektbehörigheter är inte fältspecifika.
+
+### Matchning och skydd mot kringgående
+
+- Källadressens faktiska IP-nät jämförs med skyddade prefix i samma IPAM
+  namespace och IP-version; exakt träff, subprefix, enskild IP och ett större
+  överlappande prefix (supernet) omfattas.
+- IPAddress-objekt som källa betyder en host. Snapshotens `address` normaliseras
+  till /32 respektive /128, även om IPAM-adressen har en annan nätmask.
+  Gamla snapshots med en icke-hostmask blir därför inaktuella och måste
+  skickas om. Destinationsfältet är oförändrat. En Prefix som AddressObject behåller sitt CIDR.
+- Medlemmar i vanliga Source Address Groups kontrolleras på samma sätt.
+  När källskydd är aktiverat i Firewall-Lab blockeras tomma externa
+  källgrupper: deras verkliga medlemmar är okända och de måste lösas upp
+  till verifierade adresser/prefix innan automatisk deployment.
+- Överlappande skyddade prefix från olika grupper kräver beslut från
+  **samtliga** grupper. Flera matchningar för samma grupp dedupliceras till
+  ett källbeslut; relevanta prefix och källobjekt bevaras i snapshoten.
+  Ett oskyddat child-prefix upphäver inte ett skyddat parent-prefix.
+- Prefix som endast förekommer som destination ger inget källgodkännande.
+  Labbet stöder fortsatt endast Firewall-Lab, ALLOW och tidigare stödda
+  adresstyper/tjänster.
+
+### Godkännandeflöde och API
+
+Exempel på scopes för Medium-riskregel med skyddad källa:
+
+```json
+{
+  "required_approvals": ["linux-team", "dba-team", "risk:medium", "source:Source Approvers"],
+  "my_pending_approvals": ["source:Source Approvers"],
+  "deployment_ready": false
+}
+```
+
+Källansvar är en separat nyckel `source:<exakt gruppnamn>`. Om samma grupp
+även är destinations- eller riskgodkännare krävs separata beslut. Detaljerna
+visas i UI under **Skyddade källprefix**, samt i `current_snapshot.source_requirements`
+för behöriga godkännare; efter godkännande finns de även i `approved_snapshot`.
+API:ts `required_approvals` / `my_pending_approvals` är källan till giltiga
+scope-nycklar. Exempel efter att behörig källägare har granskat aktuell version:
+
+```bash
+curl -sS --fail-with-body -X POST "$BASE/decision/" \
+  -H "Authorization: Token $SOURCE_USER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"review_id":42,"team":"source:Source Approvers","action":"approve"}'
+```
+
+Källägaren granskar sina matchande källor och skyddade prefix samt hela
+destinationen, tjänst, request-ID, action, loggning och status. En ren
+riskändring kräver inte nytt källbeslut; ändrad destination, tjänst, relevant
+källa eller skyddspolicy kräver det. Destinations- och riskbeslut följer samma
+delta-logik som tidigare. Ett nytt eller borttaget källkrav gör helhetssnapshoten
+inaktuell tills aktuell version har skickats in; oförändrade delbeslut återanvänds.
+Regler utan källkrav får inget nytt snapshot-fält och gamla godkännanden
+förblir giltiga (förutom ovanstående hostmask-normalisering).
+AAP måste fortsatt basera deployment på `approved_snapshot` och
+`deployment_ready == true`, och kontrollera gate omedelbart före installation;
+ändringar i IPAM läses vid varje kontroll. Det finns ingen automatisk
+push till brandväggen från appen.
+
+### Verifikation
+
+CI på PostgreSQL 16 och MySQL 8.4 omfattar befintliga tester samt verkliga
+databas- och API-tester för exakt prefix, subprefix, host, supernet,
+källgrupp, namespace/IP-version, oberoende scopes, RBAC, ändrade
+risk-/trafik-/ägardata och blockering vid saknad grupp eller okända externa
+källgrupper. Vid storskalig användning bör sökning på källpolicy mätas och
+indexeras separat om antalet skyddade prefix blir stort.

@@ -18,6 +18,7 @@ FIELD_LABELS = {
     "services": "Tjänster",
     "destination": "Destination",
     "risk_level": "Riskklass",
+    "source_requirements": "Skyddade källprefix",
 }
 
 
@@ -33,6 +34,15 @@ def approval_scope(data, key):
         if "risk_level" not in data:
             return None
         scope["risk_level"] = data["risk_level"]
+        scope["destination"] = data["destination"]
+    elif key in data.get("source_requirements", {}):
+        requirement = data.get("source_requirements", {}).get(key)
+        if not requirement or not requirement.get("matches"):
+            return None
+        # A source approver reviews only its protected source selections,
+        # but all destinations, services and shared enforcement fields.
+        scope["source"] = [match["source"] for match in requirement["matches"]]
+        scope["source_requirements"] = requirement
         scope["destination"] = data["destination"]
     else:
         scope["destination"] = [row for row in data["destination"] if row.get("owner") == key]

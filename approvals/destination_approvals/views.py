@@ -11,6 +11,7 @@ from nautobot_firewall_models.models import PolicyRule
 from .models import Review
 from .routing import snapshot
 from .risk import risk_visibility
+from .source import source_visibility
 from .status import current_state
 from .delta import changed_fields, decisions_for
 from .workflow import Conflict, decide, fingerprint, submit
@@ -24,7 +25,8 @@ def visible(user):
         Q(destination_addresses__tags__name__in=tags)
         | Q(destination_address_groups__address_objects__tags__name__in=tags)
         | Q(destination_address_groups__tags__name__in=tags, destination_address_groups__address_objects__isnull=True)
-        | risk_visibility(group_names),
+        | risk_visibility(group_names)
+        | source_visibility(group_names),
         request_id__startswith="LAB-FLOW-",
     ).distinct()
 
@@ -77,6 +79,9 @@ def index(request):
 def detail(request, pk):
     rule = get_object_or_404(visible(request.user), pk=pk)
     groups = {str(g) for g in request.user.groups.values_list("pk", flat=True)}
+    context = context_for(rule, groups)
+    if not context:
+        raise Http404
     if request.method == "POST":
         action = request.POST.get("action")
         try:
@@ -93,7 +98,4 @@ def detail(request, pk):
             messages.error(request, str(exc))
         return redirect("plugins:destination_approvals:detail", pk=pk)
 
-    context = context_for(rule, groups)
-    if not context:
-        raise Http404
     return render(request, "destination_approvals/detail.html", context)

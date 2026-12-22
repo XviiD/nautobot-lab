@@ -7,6 +7,9 @@
 <section class="da-box"><h2>Destination</h2><ul>{% for obj in data.destination %}<li>{{ obj.name }} {% if obj.kind == "external_group" %}<small>Extern grupp</small>{% else %}<code>{{ obj.address }}</code>{% endif %}<small>{{ obj.owner }}</small></li>{% endfor %}</ul></section></div>
 <p class="da-line">{% for svc in data.services %}<strong>{{ svc.name }}</strong> ({{ svc.protocol }}/{{ svc.port }}) {% endfor %} · {{ data.action }} · Loggning {{ data.log|yesno:"på,av" }}</p>
 <p class="da-line"><strong>Riskklass:</strong> {{ data.risk_level|upper }}</p>
+{% if data.source_requirements %}<section class="da-box"><h2>Skyddade källprefix</h2>
+{% for scope, requirement in data.source_requirements.items %}<strong>{{ requirement.group_name }}</strong>
+<ul>{% for match in requirement.matches %}<li><code>{{ match.prefix }}</code> · {{ match.source.name }} ({{ match.source.address }})</li>{% endfor %}</ul>{% endfor %}</section>{% endif %}
 <h2>Obligatoriska godkännanden</h2>
 {% for team, decision, can_decide, changes in rows %}<div class="da-team"><strong>{{ team }}</strong>
 {% if decision %}<span>{% if decision.action == 'approve' %}Godkänt{% else %}Avslaget{% endif %} av {{ decision.by }} · {{ decision.at }}{% if decision.channel %} · {{ decision.channel }}{% endif %}{% if decision.comment %} · {{ decision.comment }}{% endif %}{% if decision.carried_from_review %} · <small>Återanvänt från granskning #{{ decision.origin_review }}</small>{% endif %}</span>
