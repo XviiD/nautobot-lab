@@ -1,4 +1,5 @@
 import json
+from django.apps import apps
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
@@ -10,7 +11,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_safe
 
 from . import services
-from .models import KubeCluster, KubeNamespace, KubePod, KubeWorkload
+from .models import KubeCluster, KubeNamespace, KubePod, KubeWorkload, KubeIngress
 
 
 @login_required
@@ -76,6 +77,11 @@ def inventory_object(request,kind,pk):
     fields=services.inventory_fields(request.user,obj)
     values=[(k.replace("_"," "),json.dumps(v,indent=2,ensure_ascii=False) if isinstance(v,(dict,list)) else v)
             for k,v in fields.items()]
+    waf_links=[]
+    if isinstance(obj,KubeIngress) and apps.is_installed("waf_insights"):
+        from waf_insights.services import links_for_ingress
+        waf_links=links_for_ingress(obj,request.user)
     return render(request,"k8s_insights/object.html",{
+        "waf_links":waf_links,
         "title":obj.name,"object":obj,"kind":kind,"values":values,
         "pod_detail":services.detail(request.user,obj) if isinstance(obj,KubePod) else None})

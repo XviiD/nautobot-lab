@@ -6,6 +6,8 @@ on:
       - 'lb-insights/**'
       - 'vpn-insights/**'
       - 'k8s-insights/**'
+      - 'waf-insights/**'
+      - 'data/waf-lab.yaml'
       - 'data/kubernetes-lab.yaml'
       - 'data/vpn-lab.yaml'
       - 'jobs/**'
@@ -17,17 +19,27 @@ permissions:
   contents: read
 jobs:
   integration:
-    name: "Nautobot 3.1.8 / ${{ matrix.database }}"
+    name: "Nautobot ${{ matrix.version }} / ${{ matrix.database }}"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - database: postgresql
+          - version: '3.1.8'
+            database: postgresql
             port: 5432
             user: ci
-          - database: mysql
+          - version: '3.1.8'
+            database: mysql
+            port: 3306
+            user: root
+          - version: '3.2.8'
+            database: postgresql
+            port: 5432
+            user: ci
+          - version: '3.2.8'
+            database: mysql
             port: 3306
             user: root
     services:
@@ -75,12 +87,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y pkg-config default-libmysqlclient-dev
       - name: Install pinned Nautobot and Firewall Models
         run: |
-          python -m pip install 'nautobot[mysql]==3.1.8' 'nautobot-firewall-models==3.0.1'
-          python -m pip install --no-deps ./approvals ./lb-insights ./vpn-insights ./k8s-insights
+          python -m pip install 'nautobot[mysql]==${{ matrix.version }}' 'nautobot-firewall-models==3.0.1'
+          python -m pip install --no-deps ./approvals ./lb-insights ./vpn-insights ./k8s-insights ./waf-insights
           python -m pip check
       - name: Run unit tests and real database/API integration tests
         run: |
           export NAUTOBOT_ROOT="$RUNNER_TEMP/nautobot-ci"
           export PYTHONPATH="$GITHUB_WORKSPACE"
           mkdir -p "$NAUTOBOT_ROOT"
-          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading lb_insights.tests vpn_insights.tests k8s_insights.tests --noinput --verbosity=2
+          nautobot-server --config="$GITHUB_WORKSPACE/approvals/ci/nautobot_config.py" test destination_approvals.tests lab_tests.test_load_balancer_lab lab_tests.test_git_job_loading lb_insights.tests vpn_insights.tests k8s_insights.tests waf_insights.tests --noinput --verbosity=2

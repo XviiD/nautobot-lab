@@ -3,6 +3,7 @@
     <div><div class="lbi-eyebrow">VIRTUAL SERVER · VISUAL OVERVIEW</div><h2 class="lbi-detail-title">{{ detail.name }}</h2><p>Native service topology and inventory settings</p></div>
     <div class="lbi-chips">{% if detail.enabled %}<span class="lbi-pill lbi-green">Enabled</span>{% else %}<span class="lbi-pill">Disabled</span>{% endif %}<a class="btn btn-secondary btn-sm" href="{{ detail.native_url }}">Native object ↗</a><a class="btn btn-secondary btn-sm" href="{{ detail.visual_url }}">Visual tab ↗</a></div>
   </header>
+  {% if detail.waf_links %}<div class="lbi-notice"><strong>Declared WAF applications:</strong> {% for link in detail.waf_links %}<a class="lbi-link" href="{{ link.url }}">{{ link.name }} ↗</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
   <div class="lbi-topology">
     <div class="lbi-graph-label">CONFIGURED TRAFFIC FLOW</div>
     <div class="lbi-node lbi-vip">

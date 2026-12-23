@@ -6,7 +6,7 @@ from nautobot.core.settings import *  # noqa: F403
 SECRET_KEY = "local-ci-only-not-for-production-61d0bff8eae8cf00a1"
 ALLOWED_HOSTS = ["testserver", "localhost"]
 INSTALLATION_METRICS_ENABLED = False
-PLUGINS = ["nautobot_firewall_models", "destination_approvals", "lb_insights", "vpn_insights", "k8s_insights"]
+PLUGINS = ["nautobot_firewall_models", "destination_approvals", "lb_insights", "vpn_insights", "k8s_insights", "waf_insights"]
 PLUGINS_CONFIG = {
     "destination_approvals": {
         "team_groups": {"linux-team": "Linux Approvers", "dba-team": "DBA Approvers",

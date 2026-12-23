@@ -4,6 +4,7 @@
 {% block content %}
 <div class="k8i"><header class="k8i-hero"><div><div class="k8i-eyebrow">Kubernetes / Inventory object</div><h1>{{ object.name }}</h1><p>Read-only recorded configuration.</p></div><a class="btn btn-light" href="{% url 'plugins:k8s_insights:inventory' %}?kind={{ kind }}">Back to inventory</a></header>
 <div class="k8i-notice">Inventory only; not live health or connectivity.</div>
+{% if waf_links %}<div class="k8i-notice"><strong>Declared WAF applications:</strong> {% for link in waf_links %}<a href="{{ link.url }}">{{ link.name }} ↗</a>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 {% if pod_detail %}{% include "k8s_insights/pod_detail.html" with detail=pod_detail %}{% endif %}
 <section class="k8i-panel"><div class="k8i-object-values"><table class="k8i-table"><tbody>{% for key,value in values %}<tr><th>{{ key }}</th><td><pre>{{ value|default_if_none:"—" }}</pre></td></tr>{% endfor %}</tbody></table></div></section></div>
 {% endblock %}

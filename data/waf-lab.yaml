@@ -1,0 +1,502 @@
+# All endpoints, addresses, certificates and policies are fictitious.
+schema_version: 1
+gateways:
+- name: WAF-LAB-edge-prod
+  vendor: BunkerWeb
+  version: 1.6.19
+  deployment: Kubernetes ingress / upstream proxy
+  environment: Production
+  health: healthy
+  source: lab
+  observed_at: '2026-12-22T22:00:00+00:00'
+  instances:
+  - name: bw-edge-prod-01
+    address: 203.0.113.100
+    health: healthy
+    version: 1.6.19
+  - name: bw-edge-prod-02
+    address: 203.0.113.101
+    health: healthy
+    version: 1.6.19
+  - name: bw-edge-prod-03
+    address: 203.0.113.102
+    health: healthy
+    version: 1.6.19
+- name: WAF-LAB-edge-test
+  vendor: BunkerWeb
+  version: 1.6.19
+  deployment: Kubernetes ingress / upstream proxy
+  environment: Test
+  health: degraded
+  source: lab
+  observed_at: '2026-12-22T22:00:00+00:00'
+  instances:
+  - name: bw-edge-test-01
+    address: 203.0.113.103
+    health: healthy
+    version: 1.6.19
+  - name: bw-edge-test-02
+    address: 203.0.113.104
+    health: degraded
+    version: 1.6.19
+- name: WAF-LAB-dmz-prod
+  vendor: BunkerWeb
+  version: 1.6.19
+  deployment: Standalone reverse proxy
+  environment: Production
+  health: healthy
+  source: lab
+  observed_at: '2026-12-22T22:00:00+00:00'
+  instances:
+  - name: bw-dmz-prod-01
+    address: 203.0.113.105
+    health: healthy
+    version: 1.6.19
+  - name: bw-dmz-prod-02
+    address: 203.0.113.106
+    health: healthy
+    version: 1.6.19
+  - name: bw-dmz-prod-03
+    address: 203.0.113.107
+    health: healthy
+    version: 1.6.19
+- name: WAF-LAB-dmz-dr
+  vendor: BunkerWeb
+  version: 1.6.19
+  deployment: Standalone reverse proxy
+  environment: DR
+  health: down
+  source: lab
+  observed_at: '2026-12-22T22:00:00+00:00'
+  instances:
+  - name: bw-dmz-dr-01
+    address: 203.0.113.108
+    health: down
+    version: 1.6.19
+  - name: bw-dmz-dr-02
+    address: 203.0.113.109
+    health: degraded
+    version: 1.6.19
+policies:
+- name: WAF-LAB-strict
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: blocking
+  paranoia_level: 3
+  rate_limit_rpm: 120
+  bot_protection: true
+  exceptions: []
+  source: lab
+- name: WAF-LAB-standard
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: blocking
+  paranoia_level: 2
+  rate_limit_rpm: 300
+  bot_protection: true
+  exceptions: []
+  source: lab
+- name: WAF-LAB-api
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: blocking
+  paranoia_level: 2
+  rate_limit_rpm: 600
+  bot_protection: true
+  exceptions:
+  - rule: '942100'
+    path: /api/search
+    reason: Fictitious approved false-positive exception
+  source: lab
+- name: WAF-LAB-observe
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: detection
+  paranoia_level: 2
+  rate_limit_rpm: 300
+  bot_protection: false
+  exceptions: []
+  source: lab
+- name: WAF-LAB-bypass
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: disabled
+  paranoia_level: null
+  rate_limit_rpm: null
+  bot_protection: false
+  exceptions: []
+  source: lab
+- name: WAF-LAB-legacy
+  engine: ModSecurity
+  crs_version: 4.x (simulated)
+  mode: blocking
+  paranoia_level: 1
+  rate_limit_rpm: 1200
+  bot_protection: false
+  exceptions:
+  - rule: '920280'
+    path: /legacy
+    reason: Fictitious temporary exception
+  source: lab
+endpoints:
+- gateway: WAF-LAB-edge-prod
+  name: WAF-LAB-shop-prod
+  hostname: shop.lab.example
+  policy: WAF-LAB-standard
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: LB-LAB
+  lb_virtual_server: LB-LAB-shop-https
+  routes:
+  - name: web
+    path: /
+    upstream: https://web.apps.svc.lab.example:8080
+    cluster: K8S-LAB-prod
+    namespace: apps
+    ingress: shop
+    service: web
+    service_port: 8080
+    ingress_host: shop.lab.example
+    ingress_path: /
+  - name: api
+    path: /api
+    upstream: https://api.apps.svc.lab.example:8443
+    cluster: K8S-LAB-prod
+    namespace: apps
+    ingress: shop
+    service: api
+    service_port: 8443
+    ingress_host: shop.lab.example
+    ingress_path: /api
+- gateway: WAF-LAB-edge-prod
+  name: WAF-LAB-grafana-prod
+  hostname: grafana.lab.example
+  policy: WAF-LAB-strict
+  exposure: internal
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: grafana
+    path: /
+    upstream: https://grafana.observability.svc.lab.example:3000
+    cluster: K8S-LAB-prod
+    namespace: observability
+    ingress: grafana
+    service: grafana
+    service_port: 3000
+    ingress_host: grafana.lab.example
+    ingress_path: /
+- gateway: WAF-LAB-edge-test
+  name: WAF-LAB-shop-test
+  hostname: shop.lab.example
+  policy: WAF-LAB-observe
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-01-03'
+  config_state: drift
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: web
+    path: /
+    upstream: https://web.apps.svc.lab.example:8080
+    cluster: K8S-LAB-test
+    namespace: apps
+    ingress: shop
+    service: web
+    service_port: 8080
+    ingress_host: shop.lab.example
+    ingress_path: /
+  - name: api
+    path: /api
+    upstream: https://api.apps.svc.lab.example:8443
+    cluster: K8S-LAB-test
+    namespace: apps
+    ingress: shop
+    service: api
+    service_port: 8443
+    ingress_host: shop.lab.example
+    ingress_path: /api
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-api-public
+  hostname: api-public.waf.lab.example
+  policy: WAF-LAB-api
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: LB-LAB
+  lb_virtual_server: LB-LAB-api-https
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-api-public.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-partner-portal
+  hostname: partner-portal.waf.lab.example
+  policy: WAF-LAB-strict
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-partner-portal.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-customer-login
+  hostname: customer-login.waf.lab.example
+  policy: WAF-LAB-strict
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-customer-login.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-docs
+  hostname: docs.waf.lab.example
+  policy: WAF-LAB-standard
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-docs.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-legacy-crm
+  hostname: legacy-crm.waf.lab.example
+  policy: WAF-LAB-legacy
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2026-12-15'
+  config_state: drift
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-legacy-crm.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-sso
+  hostname: sso.waf.lab.example
+  policy: WAF-LAB-strict
+  exposure: internal
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-sso.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-files
+  hostname: files.waf.lab.example
+  policy: WAF-LAB-standard
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-files.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-payment
+  hostname: payment.waf.lab.example
+  policy: WAF-LAB-api
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-payment.lab.example:8443
+- gateway: WAF-LAB-dmz-prod
+  name: WAF-LAB-status
+  hostname: status.waf.lab.example
+  policy: WAF-LAB-standard
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-status.lab.example:8443
+- gateway: WAF-LAB-edge-test
+  name: WAF-LAB-checkout-test
+  hostname: checkout-test.waf.lab.example
+  policy: WAF-LAB-observe
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-01-09'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-checkout-test.lab.example:8443
+- gateway: WAF-LAB-edge-test
+  name: WAF-LAB-sandbox-api
+  hostname: sandbox-api.waf.lab.example
+  policy: WAF-LAB-bypass
+  exposure: public
+  enabled: true
+  tls: false
+  cert_issuer: ''
+  cert_expires: null
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-sandbox-api.lab.example:8443
+- gateway: WAF-LAB-edge-test
+  name: WAF-LAB-preview
+  hostname: preview.waf.lab.example
+  policy: WAF-LAB-observe
+  exposure: public
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: drift
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-preview.lab.example:8443
+- gateway: WAF-LAB-edge-test
+  name: WAF-LAB-experimental
+  hostname: experimental.waf.lab.example
+  policy: null
+  exposure: internal
+  enabled: true
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: unknown
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-experimental.lab.example:8443
+- gateway: WAF-LAB-dmz-dr
+  name: WAF-LAB-shop-failover
+  hostname: shop-failover.waf.lab.example
+  policy: WAF-LAB-standard
+  exposure: public
+  enabled: false
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-shop-failover.lab.example:8443
+- gateway: WAF-LAB-dmz-dr
+  name: WAF-LAB-api-failover
+  hostname: api-failover.waf.lab.example
+  policy: WAF-LAB-api
+  exposure: public
+  enabled: false
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-api-failover.lab.example:8443
+- gateway: WAF-LAB-dmz-dr
+  name: WAF-LAB-portal-failover
+  hostname: portal-failover.waf.lab.example
+  policy: WAF-LAB-strict
+  exposure: public
+  enabled: false
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-portal-failover.lab.example:8443
+- gateway: WAF-LAB-dmz-dr
+  name: WAF-LAB-legacy-failover
+  hostname: legacy-failover.waf.lab.example
+  policy: WAF-LAB-legacy
+  exposure: public
+  enabled: false
+  tls: true
+  cert_issuer: LAB Example CA
+  cert_expires: '2027-10-12'
+  config_state: in-sync
+  lb_tenant: ''
+  lb_virtual_server: ''
+  routes:
+  - name: primary
+    path: /
+    upstream: https://upstream-legacy-failover.lab.example:8443

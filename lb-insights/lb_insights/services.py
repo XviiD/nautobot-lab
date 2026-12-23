@@ -5,6 +5,7 @@ are derived from each model's restricted queryset; inaccessible relations
 are intentionally indistinguishable from unavailable relations.
 """
 from collections import defaultdict
+from django.apps import apps
 from datetime import timedelta
 from ipaddress import ip_address
 from uuid import UUID
@@ -345,7 +346,12 @@ def server_detail(user, server):
     shared_servers = list(shared.order_by("name", "pk")[:SHARED_LIMIT])
     shared_ips = _related(IPAddress, user, [s.vip_id for s in shared_servers])
     now = timezone.now()
+    waf_links = []
+    if apps.is_installed("waf_insights"):
+        from waf_insights.services import links_for_lb
+        waf_links = links_for_lb(server, user)
     return {
+        "waf_links": waf_links,
         "id": server.pk, "name": server.name, "native_url": server.get_absolute_url(),
         "visual_url": reverse("plugins:lb_insights:visual", kwargs={"pk": server.pk}),
         "listener": _listener(vip, server.port), "vip": _link(vip), "dns": vip.dns_name if vip else "",
