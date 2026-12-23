@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nautobot-waf-insights"
+version = "0.1.0"
+description = "Read-only visual WAF inventory for Nautobot 3.x"
+requires-python = ">=3.10"
+dependencies = ["nautobot>=3.1,<4"]
+
+[tool.setuptools.package-data]
+waf_insights = ["templates/waf_insights/*.html", "static/waf_insights/*.css", "static/waf_insights/*.js"]
+
+[tool.setuptools.packages.find]
+include = ["waf_insights", "waf_insights.*"]
+namespaces = false
